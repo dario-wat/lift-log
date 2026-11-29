@@ -1,0 +1,50 @@
+# Push a tag like v1.1 → tests run, a signed APK is built and attached to a GitHub Release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # full history → commit count is the versionCode
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Use the runner's JDK (gradle.properties pins a local Windows path)
+        run: sed -i '/^org.gradle.java.home/d' gradle.properties
+
+      - name: Decode signing key
+        run: echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+
+      - name: Test and build signed APK
+        run: |
+          ./gradlew :app:testDebugUnitTest :app:assembleRelease \
+            -PversionName="${GITHUB_REF_NAME#v}" \
+            -PversionCode="$(git rev-list --count HEAD)"
+        env:
+          LIFTLOG_KEYSTORE: ${{ runner.temp }}/release.jks
+          LIFTLOG_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          LIFTLOG_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+
+      - name: Publish release
+        run: |
+          apk="liftlog-${GITHUB_REF_NAME}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          gh release create "$GITHUB_REF_NAME" "$apk" --title "Lift Log ${GITHUB_REF_NAME}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
