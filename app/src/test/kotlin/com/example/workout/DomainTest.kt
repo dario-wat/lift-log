@@ -2,7 +2,6 @@ package com.example.workout
 
 import com.example.workout.data.AppData
 import com.example.workout.data.BackupCodec
-import com.example.workout.data.Category
 import com.example.workout.data.Exercise
 import com.example.workout.data.ImportException
 import com.example.workout.data.Incoming
@@ -11,7 +10,6 @@ import com.example.workout.data.LegacyWorkout
 import com.example.workout.data.SetEntry
 import com.example.workout.data.WeightUnit
 import com.example.workout.data.convertLegacy
-import com.example.workout.data.guessCategory
 import com.example.workout.data.planMerge
 import com.example.workout.domain.e1rmLb
 import com.example.workout.domain.formatNumber
@@ -20,6 +18,8 @@ import com.example.workout.domain.fromDisplay
 import com.example.workout.domain.summarize
 import com.example.workout.domain.toDisplay
 import com.example.workout.domain.volumeLb
+import com.example.workout.domain.weightRows
+import com.example.workout.domain.label
 import com.example.workout.ui.components.niceTicks
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -39,12 +39,19 @@ class DomainTest {
 
   @Test fun summary_varyingReps_groupsConsecutive() {
     val sets = listOf(set(7, 135.0), set(7, 135.0), set(6, 135.0), set(6, 135.0), set(6, 135.0))
-    assertEquals("2×7 @ 135, 3×6 @ 135 lb", summarize(sets, WeightUnit.LB))
+    assertEquals("2×7, 3×6 @ 135 lb", summarize(sets, WeightUnit.LB))
   }
 
   @Test fun summary_varyingWeight() {
     val sets = listOf(set(8, 135.0), set(7, 135.0), set(6, 135.0), set(11, 105.0), set(10, 105.0))
-    assertEquals("1×8 @ 135, 1×7 @ 135, 1×6 @ 135, 1×11 @ 105, 1×10 @ 105 lb", summarize(sets, WeightUnit.LB))
+    assertEquals("1×8, 1×7, 1×6 @ 135 · 1×11, 1×10 @ 105 lb", summarize(sets, WeightUnit.LB))
+  }
+
+  @Test fun weightRows_oneRowPerWeight_inFirstUseOrder() {
+    val rows = weightRows(listOf(set(8, 125.0), set(8, 125.0), set(7, 130.0), set(7, 125.0)))
+    assertEquals(listOf(125.0, 130.0), rows.map { it.weightLb })
+    assertEquals(listOf("2×8", "1×7"), rows[0].groups.map { it.label() })
+    assertEquals(listOf("1×7"), rows[1].groups.map { it.label() })
   }
 
   @Test fun summary_bodyweight() {
@@ -76,20 +83,9 @@ class DomainTest {
     assertEquals(listOf(110.0, 120.0, 130.0, 140.0, 150.0), t)
   }
 
-  @Test fun categoryGuess() {
-    assertEquals(Category.ARMS, guessCategory("Overhead DB Tricep Extension"))
-    assertEquals(Category.SHOULDERS, guessCategory("Seated DB Overhead Press"))
-    assertEquals(Category.LEGS, guessCategory("Single Leg Deadlift"))
-    assertEquals(Category.BACK, guessCategory("Deadlift"))
-    assertEquals(Category.CORE, guessCategory("Hanging Leg Raises"))
-    assertEquals(Category.CHEST, guessCategory("Dumbell Press"))
-    assertEquals(Category.SHOULDERS, guessCategory("Lateral Raise"))
-    assertEquals(Category.BACK, guessCategory("Lat Pulldown"))
-  }
-
   // ---- import / export ----------------------------------------------------------------------
 
-  private val bench = Exercise("e1", "Bench Press", Category.CHEST)
+  private val bench = Exercise("e1", "Bench Press")
 
   @Test fun json_roundTrip() {
     val data = AppData(listOf(bench), listOf(set(8, 135.0, "e1"), set(6, 17.5, "e1")))
@@ -109,7 +105,7 @@ class DomainTest {
   @Test fun merge_isIdempotentAndMapsByName() {
     val current = AppData(listOf(bench), listOf(set(8, 135.0, "e1")))
     val incoming = Incoming(
-      listOf(Exercise("other-id", "bench press", Category.OTHER), Exercise("e9", "Deadlift", Category.BACK)),
+      listOf(Exercise("other-id", "bench press"), Exercise("e9", "Deadlift")),
       listOf(current.sets[0], SetEntry("new1", "other-id", d, 99, 5, 140.0), SetEntry("new2", "e9", d, 100, 5, 225.0)),
     )
     val plan = planMerge(current, incoming)

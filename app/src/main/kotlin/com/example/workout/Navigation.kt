@@ -86,7 +86,7 @@ fun MainNavigation(repo: Repository) {
           title = if (date == today) "Log exercise" else "Add to ${date.format(DateTimeFormatter.ofPattern("MMM d", Locale.US))}",
           onBack = { backStack.removeLastOrNull() },
           onPick = { id -> backStack.replaceTop(LogKey(id, key.date)) },
-          onCreate = { n, c -> backStack.replaceTop(LogKey(repo.addExercise(n, c).id, key.date)) },
+          onCreate = { n -> backStack.replaceTop(LogKey(repo.addExercise(n).id, key.date)) },
           validateName = { repo.validateName(it) },
         )
       }
@@ -191,7 +191,6 @@ private fun TabsScreen(data: AppData, unit: WeightUnit, today: LocalDate, repo: 
         Tab.HOME -> HomeScreen(
           data, unit, today,
           onOpenDay = { backStack.add(DayKey(it.toString())) },
-          onLogExercise = { backStack.add(LogKey(it, today.toString())) },
           onSettings = { backStack.add(SettingsKey) },
           contentPadding = content,
         )
@@ -199,7 +198,7 @@ private fun TabsScreen(data: AppData, unit: WeightUnit, today: LocalDate, repo: 
         Tab.EXERCISES -> ExercisesScreen(
           data, unit, today,
           onOpen = { backStack.add(ExerciseKey(it)) },
-          onCreate = { n, c -> repo.addExercise(n, c) },
+          onCreate = { n -> repo.addExercise(n) },
           validateName = { repo.validateName(it) },
           contentPadding = content,
           showNewDialog = newExercise,

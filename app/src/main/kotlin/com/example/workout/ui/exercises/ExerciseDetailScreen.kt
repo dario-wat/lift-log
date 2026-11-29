@@ -33,9 +33,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
+import com.example.workout.ui.components.SessionSets
 import androidx.compose.ui.unit.sp
 import com.example.workout.data.AppData
-import com.example.workout.data.Category
 import com.example.workout.data.Exercise
 import com.example.workout.data.WeightUnit
 import com.example.workout.domain.Metric
@@ -50,7 +51,6 @@ import com.example.workout.domain.summarize
 import com.example.workout.domain.toDisplay
 import com.example.workout.domain.volumeLb
 import com.example.workout.ui.components.AppCard
-import com.example.workout.ui.components.CategoryBadge
 import com.example.workout.ui.components.ChartPoint
 import com.example.workout.ui.components.DetailTopBar
 import com.example.workout.ui.components.EmptyState
@@ -60,16 +60,16 @@ import com.example.workout.ui.components.PrimaryButton
 import com.example.workout.ui.components.SectionLabel
 import com.example.workout.ui.components.Segmented
 import com.example.workout.ui.components.StatTile
-import com.example.workout.ui.components.SummaryText
 import com.example.workout.ui.dialogs.ConfirmDialog
 import com.example.workout.ui.dialogs.ExerciseDialog
 import com.example.workout.ui.preview.SampleData
 import com.example.workout.ui.theme.Palette
 import com.example.workout.ui.theme.WorkoutTheme
-import com.example.workout.ui.theme.color
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+private enum class DetailTab(val label: String) { HISTORY("History"), GRAPHS("Graphs") }
 
 enum class Range(val label: String, val days: Long?) { M1("1M", 31), M3("3M", 92), M6("6M", 183), Y1("1Y", 366), ALL("All", null) }
 
@@ -88,6 +88,7 @@ fun ExerciseDetailScreen(
 ) {
   val ex = data.exerciseById[exerciseId] ?: return
   val sessions = data.sessionsByExercise[exerciseId].orEmpty()
+  var tab by rememberSaveable { mutableStateOf(DetailTab.HISTORY) }
   var metric by rememberSaveable { mutableStateOf(Metric.E1RM) }
   var range by rememberSaveable { mutableStateOf(Range.M6) }
   var menu by remember { mutableStateOf(false) }
@@ -114,7 +115,7 @@ fun ExerciseDetailScreen(
       DetailTopBar(ex.name, onBack) {
         IconButton(onClick = { menu = true }) { Icon(MaterialIcons.Filled.MoreVert, "More", tint = Palette.TextSecondary) }
         DropdownMenu(menu, { menu = false }, containerColor = Palette.SurfaceHigh) {
-          DropdownMenuItem({ Text("Edit name & group") }, { menu = false; editing = true })
+          DropdownMenuItem({ Text("Rename") }, { menu = false; editing = true })
           DropdownMenuItem({ Text(if (ex.archived) "Unarchive" else "Archive") }, { menu = false; onUpdate(ex.copy(archived = !ex.archived)) })
           if (sessions.isEmpty()) DropdownMenuItem({ Text("Delete", color = Palette.Danger) }, { menu = false; confirmDelete = true })
         }
@@ -125,102 +126,98 @@ fun ExerciseDetailScreen(
     },
   ) { padding ->
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 16.dp)) {
-      item {
-        Row(Modifier.padding(start = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-          CategoryBadge(ex.category)
-          Spacer(Modifier.width(10.dp))
-          val since = sessions.lastOrNull()?.date?.format(DateTimeFormatter.ofPattern("MMM yyyy", Locale.US))
-          Text(
-            if (since == null) "No sessions yet" else "${sessions.size} sessions · since $since" + if (ex.archived) " · archived" else "",
-            style = MaterialTheme.typography.bodySmall,
-            color = Palette.TextSecondary,
-          )
-        }
+      if (ex.archived) {
+        item { Text("Archived", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(start = 4.dp, bottom = 12.dp)) }
       }
       if (sessions.isEmpty()) {
-        item { EmptyState("No history yet", "Log your first set and your\nprogress chart will appear here.") }
+        item { EmptyState("No history yet", "Log your first set and your\nhistory and graphs will appear here.") }
         return@LazyColumn
       }
-
-      // ---- Personal bests ---------------------------------------------------------------
       item {
-        val bestE1rm = sessions.mapNotNull { e1rmLb(it.sets) }.maxOrNull()
-        val bestWeight = sessions.maxOf { maxWeightLb(it.sets) }
-        val bestVolume = sessions.maxOf { volumeLb(it.sets) }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-          StatTile("Best 1RM", bestE1rm?.let { Math.round(toDisplay(it, unit)).toString() } ?: "–", Modifier.weight(1f), unit = unit.label, accent = Palette.AccentSoft)
-          StatTile("Top set", if (bestWeight > 0) formatNumber(toDisplay(bestWeight, unit)) else "BW", Modifier.weight(1f), unit = if (bestWeight > 0) unit.label else null)
-          StatTile("Best vol", formatCompact(toDisplay(bestVolume, unit)), Modifier.weight(1f), unit = unit.label)
-        }
+        Segmented(DetailTab.entries, tab, { it.label }, { tab = it }, Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp))
       }
 
-      // ---- Chart -------------------------------------------------------------------------
-      item {
-        AppCard(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-          Segmented(Metric.entries, metric, { it.label }, { metric = it }, Modifier.fillMaxWidth())
-          Spacer(Modifier.height(14.dp))
-          val sel = selected?.let { points.getOrNull(it) }
-          Column(Modifier.padding(start = 4.dp)) {
-            Row(verticalAlignment = Alignment.Bottom) {
-              Text(sel?.let { formatValue(it.value, metric) } ?: "–", style = MaterialTheme.typography.displaySmall, color = Palette.TextPrimary)
-              Spacer(Modifier.width(6.dp))
-              Text(unit.label, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, modifier = Modifier.padding(bottom = 6.dp))
-              Spacer(Modifier.weight(1f))
-              val delta = if (points.size >= 2) points.last().value - points.first().value else null
-              if (delta != null) {
-                Text(
-                  (if (delta >= 0) "▲ " else "▼ ") + formatValue(kotlin.math.abs(delta), metric) + " in ${range.label}",
-                  style = MaterialTheme.typography.labelMedium,
-                  color = if (delta >= 0) Category.LEGS.color else Palette.Danger,
-                  modifier = Modifier.padding(bottom = 8.dp),
-                )
-              }
+      when (tab) {
+        // ---- History ----------------------------------------------------------------------
+        DetailTab.HISTORY -> items(sessions, key = { it.date.toString() }) { s ->
+          AppCard(Modifier.fillMaxWidth().padding(bottom = 8.dp), onClick = { onOpenSession(s.date) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Text(formatDay(s.date, today), style = MaterialTheme.typography.titleSmall, color = Palette.TextPrimary, modifier = Modifier.weight(1f))
+              Text(relativeDay(s.date, today), style = MaterialTheme.typography.bodySmall, color = Palette.TextTertiary)
             }
+            SessionSets(s.sets, unit, Modifier.padding(top = 6.dp), size = 22.sp)
+            val e = e1rmLb(s.sets)
             Text(
-              sel?.let { p -> formatDay(p.date, today) + " · " + summarize(data.session(exerciseId, p.date)?.sets.orEmpty(), unit) } ?: "No data in this range",
+              "${s.sets.size} sets · ${s.sets.sumOf { it.reps }} reps · ${formatCompact(toDisplay(volumeLb(s.sets), unit))} ${unit.label}" +
+                (e?.let { " · 1RM ≈ ${Math.round(toDisplay(it, unit))}" } ?: ""),
               style = MaterialTheme.typography.bodySmall,
               color = Palette.TextSecondary,
-              maxLines = 1,
+              modifier = Modifier.padding(top = 6.dp),
             )
           }
-          Spacer(Modifier.height(12.dp))
-          if (points.isEmpty()) {
-            Text("Nothing logged in this range", style = MaterialTheme.typography.bodyMedium, color = Palette.TextTertiary, modifier = Modifier.padding(vertical = 60.dp).align(Alignment.CenterHorizontally))
-          } else {
-            LineChart(points, ex.category.color, selected, { selected = it }, { formatValue(it, metric) }, prs = prs)
-          }
-          Spacer(Modifier.height(12.dp))
-          Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            Range.entries.forEach { r -> Pill(r.label, r == range, { range = r }, Modifier.weight(1f)) }
-          }
         }
-      }
 
-      // ---- History ------------------------------------------------------------------------
-      item { SectionLabel("History", Modifier.padding(start = 4.dp, top = 24.dp, bottom = 10.dp)) }
-      items(sessions, key = { it.date.toString() }) { s ->
-        AppCard(Modifier.fillMaxWidth().padding(bottom = 8.dp), onClick = { onOpenSession(s.date) }) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(formatDay(s.date, today), style = MaterialTheme.typography.titleSmall, color = Palette.TextPrimary, modifier = Modifier.weight(1f))
-            Text(relativeDay(s.date, today), style = MaterialTheme.typography.bodySmall, color = Palette.TextTertiary)
+        // ---- Graphs -----------------------------------------------------------------------
+        DetailTab.GRAPHS -> {
+          item {
+            val bestE1rm = sessions.mapNotNull { e1rmLb(it.sets) }.maxOrNull()
+            val bestWeight = sessions.maxOf { maxWeightLb(it.sets) }
+            val bestVolume = sessions.maxOf { volumeLb(it.sets) }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+              StatTile("Best 1RM", bestE1rm?.let { Math.round(toDisplay(it, unit)).toString() } ?: "–", Modifier.weight(1f), unit = unit.label, accent = Palette.AccentSoft)
+              StatTile("Top set", if (bestWeight > 0) formatNumber(toDisplay(bestWeight, unit)) else "BW", Modifier.weight(1f), unit = if (bestWeight > 0) unit.label else null)
+              StatTile("Best vol", formatCompact(toDisplay(bestVolume, unit)), Modifier.weight(1f), unit = unit.label)
+            }
           }
-          SummaryText(summarize(s.sets, unit), Modifier.padding(top = 4.dp), size = 22.sp)
-          val e = e1rmLb(s.sets)
-          Text(
-            "${s.sets.size} sets · ${s.sets.sumOf { it.reps }} reps · ${formatCompact(toDisplay(volumeLb(s.sets), unit))} ${unit.label}" +
-              (e?.let { " · 1RM ≈ ${Math.round(toDisplay(it, unit))}" } ?: ""),
-            style = MaterialTheme.typography.bodySmall,
-            color = Palette.TextSecondary,
-            modifier = Modifier.padding(top = 4.dp),
-          )
+          item {
+            AppCard(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+              Segmented(Metric.entries, metric, { it.label }, { metric = it }, Modifier.fillMaxWidth())
+              Spacer(Modifier.height(14.dp))
+              val sel = selected?.let { points.getOrNull(it) }
+              Column(Modifier.padding(start = 4.dp)) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                  Text(sel?.let { formatValue(it.value, metric) } ?: "–", style = MaterialTheme.typography.displaySmall, color = Palette.TextPrimary)
+                  Spacer(Modifier.width(6.dp))
+                  Text(unit.label, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, modifier = Modifier.padding(bottom = 6.dp))
+                  Spacer(Modifier.weight(1f))
+                  val delta = if (points.size >= 2) points.last().value - points.first().value else null
+                  if (delta != null) {
+                    Text(
+                      (if (delta >= 0) "▲ " else "▼ ") + formatValue(kotlin.math.abs(delta), metric) + " in ${range.label}",
+                      style = MaterialTheme.typography.labelMedium,
+                      color = if (delta >= 0) Palette.Positive else Palette.Danger,
+                      modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                  }
+                }
+                Text(
+                  sel?.let { p -> formatDay(p.date, today) + " · " + summarize(data.session(exerciseId, p.date)?.sets.orEmpty(), unit) } ?: "No data in this range",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = Palette.TextSecondary,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
+              Spacer(Modifier.height(12.dp))
+              if (points.isEmpty()) {
+                Text("Nothing logged in this range", style = MaterialTheme.typography.bodyMedium, color = Palette.TextTertiary, modifier = Modifier.padding(vertical = 60.dp).align(Alignment.CenterHorizontally))
+              } else {
+                LineChart(points, Palette.Accent, selected, { selected = it }, { formatValue(it, metric) }, prs = prs)
+              }
+              Spacer(Modifier.height(12.dp))
+              Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                Range.entries.forEach { r -> Pill(r.label, r == range, { range = r }, Modifier.weight(1f)) }
+              }
+            }
+          }
         }
       }
     }
   }
 
   if (editing) {
-    ExerciseDialog("Edit exercise", ex.name, ex.category, { validateName(it, ex.id) }, { editing = false }) { n, c ->
-      onUpdate(ex.copy(name = n, category = c))
+    ExerciseDialog("Rename exercise", ex.name, { validateName(it, ex.id) }, { editing = false }) { n ->
+      onUpdate(ex.copy(name = n))
       editing = false
     }
   }

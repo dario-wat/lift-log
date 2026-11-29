@@ -25,7 +25,6 @@ data class BackupFile(
 data class BackupExercise(
   val id: String,
   val name: String,
-  val category: String,
   val archived: Boolean = false,
   val createdAt: Long = 0,
 )
@@ -53,7 +52,7 @@ object BackupCodec {
       BackupFile(
         exportedAt = exportedAt,
         exercises = data.exercises.sortedBy { it.createdAt }.map {
-          BackupExercise(it.id, it.name, it.category.name, it.archived, it.createdAt)
+          BackupExercise(it.id, it.name, it.archived, it.createdAt)
         },
         sets = data.sets.sortedBy { it.loggedAt }.map {
           BackupSet(it.id, it.exerciseId, it.date.toString(), it.loggedAt, it.reps, it.weightLb)
@@ -81,7 +80,7 @@ object BackupCodec {
     }
     val exercises = file.exercises.map {
       if (it.name.isBlank()) throw ImportException("Backup is damaged: exercise without a name.")
-      Exercise(it.id, it.name.trim(), Category.parse(it.category), it.archived, it.createdAt)
+      Exercise(it.id, it.name.trim(), it.archived, it.createdAt)
     }
     return Incoming(exercises, sets)
   }
@@ -154,7 +153,6 @@ fun convertLegacy(workouts: List<LegacyWorkout>, reps: List<LegacyRep>, zone: Zo
       Exercise(
         id = stableId("swl-exercise", name.lowercase()),
         name = name,
-        category = guessCategory(name),
         createdAt = 0,
       )
     }
@@ -181,53 +179,37 @@ fun convertLegacy(workouts: List<LegacyWorkout>, reps: List<LegacyRep>, zone: Zo
 
 private fun stableId(ns: String, key: String) = UUID.nameUUIDFromBytes("$ns:$key".toByteArray()).toString()
 
-/** Best-effort muscle group from an exercise name. The user can change it later. */
-fun guessCategory(name: String): Category {
-  val n = " ${name.lowercase()} "
-  fun has(vararg k: String) = k.any { it in n }
-  return when {
-    has("crunch", "leg raise", "plank", " ab ", "abs", "sit-up", "situp", "russian twist") -> Category.CORE
-    has("leg curl", "leg extension", "hamstring curl") -> Category.LEGS
-    has("curl", "tricep", "skull", "bicep", "hammer") -> Category.ARMS
-    has("squat", "lunge", " leg ", " rdl", "romanian", "calf", "glute", "hip thrust", "step up", "step-up") -> Category.LEGS
-    has("overhead", "lateral", "delt", "shoulder", " ohp", "military", "arnold", "upright", "face pull", "shrug") -> Category.SHOULDERS
-    has("deadlift", "row", "pull", " lat ", "chin", "back ext") -> Category.BACK
-    has("bench", "chest", "fly", "flye", "dip", "push", "press", "pec") -> Category.CHEST
-    else -> Category.OTHER
-  }
-}
-
 /** Starter library (design doc D7). Names match the Simple Workout Log list where possible. */
-val SEED_EXERCISES: List<Pair<String, Category>> = listOf(
-  "Bench Press" to Category.CHEST,
-  "Incline Bench Press" to Category.CHEST,
-  "Incline DB Press" to Category.CHEST,
-  "Dumbbell Bench Press" to Category.CHEST,
-  "Chest Fly" to Category.CHEST,
-  "Dips" to Category.CHEST,
-  "Deadlift" to Category.BACK,
-  "Barbell Row" to Category.BACK,
-  "Dumbbell Row" to Category.BACK,
-  "Pull-ups" to Category.BACK,
-  "Lat Pulldown" to Category.BACK,
-  "Cable Row" to Category.BACK,
-  "Back Squat" to Category.LEGS,
-  "Front Squat" to Category.LEGS,
-  "Leg Press" to Category.LEGS,
-  "RDL" to Category.LEGS,
-  "Lunges" to Category.LEGS,
-  "Bulgarian Squat" to Category.LEGS,
-  "Leg Curl" to Category.LEGS,
-  "Leg Extension" to Category.LEGS,
-  "Calf Raise" to Category.LEGS,
-  "Standing Overhead Press" to Category.SHOULDERS,
-  "Seated DB Overhead Press" to Category.SHOULDERS,
-  "Lateral Raise" to Category.SHOULDERS,
-  "Rear Delt Raise" to Category.SHOULDERS,
-  "Bicep Curl" to Category.ARMS,
-  "Hammer Curl" to Category.ARMS,
-  "Tricep Cable Pushdown" to Category.ARMS,
-  "Skull Crusher" to Category.ARMS,
-  "Hanging Leg Raises" to Category.CORE,
-  "Cable Crunch" to Category.CORE,
+val SEED_EXERCISES: List<String> = listOf(
+  "Bench Press",
+  "Incline Bench Press",
+  "Incline DB Press",
+  "Dumbbell Bench Press",
+  "Chest Fly",
+  "Dips",
+  "Deadlift",
+  "Barbell Row",
+  "Dumbbell Row",
+  "Pull-ups",
+  "Lat Pulldown",
+  "Cable Row",
+  "Back Squat",
+  "Front Squat",
+  "Leg Press",
+  "RDL",
+  "Lunges",
+  "Bulgarian Squat",
+  "Leg Curl",
+  "Leg Extension",
+  "Calf Raise",
+  "Standing Overhead Press",
+  "Seated DB Overhead Press",
+  "Lateral Raise",
+  "Rear Delt Raise",
+  "Bicep Curl",
+  "Hammer Curl",
+  "Tricep Cable Pushdown",
+  "Skull Crusher",
+  "Hanging Leg Raises",
+  "Cable Crunch",
 )

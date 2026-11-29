@@ -2,20 +2,6 @@ package com.example.workout.data
 
 import java.time.LocalDate
 
-enum class Category(val label: String) {
-  CHEST("Chest"),
-  BACK("Back"),
-  LEGS("Legs"),
-  SHOULDERS("Shoulders"),
-  ARMS("Arms"),
-  CORE("Core"),
-  OTHER("Other");
-
-  companion object {
-    fun parse(s: String?): Category = entries.firstOrNull { it.name == s } ?: OTHER
-  }
-}
-
 enum class WeightUnit(val label: String) {
   LB("lb"),
   KG("kg"),
@@ -24,7 +10,6 @@ enum class WeightUnit(val label: String) {
 data class Exercise(
   val id: String,
   val name: String,
-  val category: Category,
   val archived: Boolean = false,
   val createdAt: Long = 0L,
 )

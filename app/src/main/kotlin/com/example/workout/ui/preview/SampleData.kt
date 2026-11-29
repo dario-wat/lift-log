@@ -1,7 +1,6 @@
 package com.example.workout.ui.preview
 
 import com.example.workout.data.AppData
-import com.example.workout.data.Category
 import com.example.workout.data.Exercise
 import com.example.workout.data.SetEntry
 import java.time.LocalDate
@@ -13,17 +12,17 @@ object SampleData {
   val today: LocalDate = LocalDate.of(2026, 11, 28)
 
   private val exercises = listOf(
-    Exercise("bench", "Bench Press", Category.CHEST),
-    Exercise("ohp", "Seated DB Overhead Press", Category.SHOULDERS),
-    Exercise("row", "Barbell Row", Category.BACK),
-    Exercise("pull", "Pull-ups", Category.BACK),
-    Exercise("squat", "Back Squat", Category.LEGS),
-    Exercise("rdl", "RDL", Category.LEGS),
-    Exercise("legpress", "Leg Press", Category.LEGS),
-    Exercise("curl", "Bicep Curl", Category.ARMS),
-    Exercise("push", "Tricep Cable Pushdown", Category.ARMS),
-    Exercise("hlr", "Hanging Leg Raises", Category.CORE),
-    Exercise("fly", "Chest Fly", Category.CHEST),
+    Exercise("bench", "Bench Press"),
+    Exercise("ohp", "Seated DB Overhead Press"),
+    Exercise("row", "Barbell Row"),
+    Exercise("pull", "Pull-ups"),
+    Exercise("squat", "Back Squat"),
+    Exercise("rdl", "RDL"),
+    Exercise("legpress", "Leg Press"),
+    Exercise("curl", "Bicep Curl"),
+    Exercise("push", "Tricep Cable Pushdown"),
+    Exercise("hlr", "Hanging Leg Raises"),
+    Exercise("fly", "Chest Fly"),
   )
 
   val data: AppData by lazy {

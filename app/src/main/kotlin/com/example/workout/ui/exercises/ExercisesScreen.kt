@@ -42,16 +42,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.workout.data.AppData
-import com.example.workout.data.Category
 import com.example.workout.data.Exercise
 import com.example.workout.data.WeightUnit
-import com.example.workout.data.guessCategory
 import com.example.workout.domain.e1rmLb
 import com.example.workout.domain.maxWeightLb
 import com.example.workout.domain.relativeDay
 import com.example.workout.domain.summarize
-import com.example.workout.ui.components.CategoryDot
-import com.example.workout.ui.components.CategoryMark
 import com.example.workout.ui.components.DetailTopBar
 import com.example.workout.ui.components.EmptyState
 import com.example.workout.ui.components.Pill
@@ -62,7 +58,6 @@ import com.example.workout.ui.dialogs.ExerciseDialog
 import com.example.workout.ui.preview.SampleData
 import com.example.workout.ui.theme.Palette
 import com.example.workout.ui.theme.WorkoutTheme
-import com.example.workout.ui.theme.color
 import java.time.LocalDate
 
 /** Exercises tab: browse, filter, create. */
@@ -72,28 +67,19 @@ fun ExercisesScreen(
   unit: WeightUnit,
   today: LocalDate,
   onOpen: (String) -> Unit,
-  onCreate: (String, Category) -> Unit,
+  onCreate: (String) -> Unit,
   validateName: (String) -> String?,
   contentPadding: PaddingValues = PaddingValues(),
   showNewDialog: Boolean = false,
   onDismissNewDialog: () -> Unit = {},
 ) {
   var query by rememberSaveable { mutableStateOf("") }
-  var filter by rememberSaveable { mutableStateOf<Category?>(null) }
   var showArchived by rememberSaveable { mutableStateOf(false) }
 
   LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
     item { ScreenTitle("Exercises") }
     item { SearchField(query, { query = it }, Modifier.padding(horizontal = 16.dp)) }
-    item {
-      LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Pill("All", filter == null, { filter = null }) }
-        items(Category.entries.filter { c -> data.exercises.any { it.category == c && !it.archived } }) { c ->
-          Pill(c.label, filter == c, { filter = if (filter == c) null else c }, color = c.color, leading = { CategoryDot(c, 8.dp) })
-        }
-      }
-    }
-    val visible = data.exercises.filter { (filter == null || it.category == filter) && it.name.contains(query.trim(), ignoreCase = true) }
+    val visible = data.exercises.filter { it.name.contains(query.trim(), ignoreCase = true) }
     exerciseSections(visible.filterNot { it.archived }, data, unit, today, onOpen)
     val archived = visible.filter { it.archived }
     if (archived.isNotEmpty()) {
@@ -111,8 +97,8 @@ fun ExercisesScreen(
   }
 
   if (showNewDialog) {
-    ExerciseDialog("New exercise", query.trim(), guessCategory(query), validateName, onDismissNewDialog) { n, c ->
-      onCreate(n, c)
+    ExerciseDialog("New exercise", query.trim(), validateName, onDismissNewDialog) { n ->
+      onCreate(n)
       query = ""
       onDismissNewDialog()
     }
@@ -139,15 +125,13 @@ fun ExerciseRow(ex: Exercise, data: AppData, unit: WeightUnit, today: LocalDate,
   val last = sessions.firstOrNull()
   val trend = remember(sessions) { sessions.take(10).reversed().map { e1rmLb(it.sets) ?: maxWeightLb(it.sets) } }
   Row(
-    Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+    Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    CategoryMark(ex.category, 44.dp)
-    Spacer(Modifier.width(14.dp))
     Column(Modifier.weight(1f)) {
       Text(ex.name, style = MaterialTheme.typography.titleMedium, color = if (ex.archived) Palette.TextTertiary else Palette.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
       Text(
-        if (last == null) ex.category.label else "${relativeDay(last.date, today)} · ${summarize(last.sets, unit)}",
+        if (last == null) "Not logged yet" else "${relativeDay(last.date, today)} · ${summarize(last.sets, unit)}",
         style = MaterialTheme.typography.bodySmall,
         color = Palette.TextSecondary,
         maxLines = 1,
@@ -156,7 +140,7 @@ fun ExerciseRow(ex: Exercise, data: AppData, unit: WeightUnit, today: LocalDate,
     }
     if (trend.size >= 2 && trend.any { it > 0 }) {
       Spacer(Modifier.width(12.dp))
-      Sparkline(trend, ex.category.color)
+      Sparkline(trend, Palette.Accent)
     }
   }
 }
@@ -191,7 +175,7 @@ fun ExercisePickerScreen(
   title: String,
   onBack: () -> Unit,
   onPick: (String) -> Unit,
-  onCreate: (String, Category) -> Unit,
+  onCreate: (String) -> Unit,
   validateName: (String) -> String?,
 ) {
   var query by rememberSaveable { mutableStateOf("") }
@@ -233,9 +217,9 @@ fun ExercisePickerScreen(
     }
   }
   if (creating) {
-    ExerciseDialog("New exercise", q, guessCategory(q), validateName, { creating = false }) { n, c ->
+    ExerciseDialog("New exercise", q, validateName, { creating = false }) { n ->
       creating = false
-      onCreate(n, c)
+      onCreate(n)
     }
   }
 }
@@ -243,5 +227,5 @@ fun ExercisePickerScreen(
 @Preview(widthDp = 400, heightDp = 900, showBackground = true, backgroundColor = 0xFF0D0F14)
 @Composable
 private fun ExercisesPreview() {
-  WorkoutTheme { ExercisesScreen(SampleData.data, WeightUnit.LB, SampleData.today, {}, { _, _ -> }, { null }) }
+  WorkoutTheme { ExercisesScreen(SampleData.data, WeightUnit.LB, SampleData.today, {}, {}, { null }) }
 }

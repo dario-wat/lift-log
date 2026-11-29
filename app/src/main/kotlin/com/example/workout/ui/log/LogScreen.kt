@@ -1,5 +1,7 @@
 package com.example.workout.ui.log
 
+import androidx.compose.ui.platform.LocalFocusManager
+import com.example.workout.ui.components.SessionSets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,24 +53,19 @@ import com.example.workout.domain.formatDay
 import com.example.workout.domain.formatNumber
 import com.example.workout.domain.formatWeight
 import com.example.workout.domain.fromDisplay
-import com.example.workout.domain.summarize
 import com.example.workout.domain.toDisplay
 import com.example.workout.ui.components.AppCard
-import com.example.workout.ui.components.CategoryBadge
 import com.example.workout.ui.components.DetailTopBar
 import com.example.workout.ui.components.Icons
 import com.example.workout.ui.components.PrimaryButton
 import com.example.workout.ui.components.SectionLabel
 import com.example.workout.ui.components.Stepper
-import com.example.workout.ui.components.SummaryText
 import com.example.workout.ui.dialogs.DatePickDialog
 import com.example.workout.ui.dialogs.EditSetDialog
-import com.example.workout.ui.dialogs.NumberDialog
 import com.example.workout.ui.preview.SampleData
 import com.example.workout.ui.theme.Barlow
 import com.example.workout.ui.theme.Palette
 import com.example.workout.ui.theme.WorkoutTheme
-import com.example.workout.ui.theme.color
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -100,11 +97,10 @@ fun LogScreen(
   var weight by rememberSaveable(exerciseId, unit) { mutableStateOf(seed?.let { toDisplay(it.weightLb, unit) } ?: if (unit == WeightUnit.LB) 45.0 else 20.0) }
   val step = if (unit == WeightUnit.LB) 5.0 else 2.5
 
-  var editReps by rememberSaveable { mutableStateOf(false) }
-  var editWeight by rememberSaveable { mutableStateOf(false) }
   var pickDate by rememberSaveable { mutableStateOf(false) }
   var editing by rememberSaveable { mutableStateOf<String?>(null) }
   val haptic = LocalHapticFeedback.current
+  val focusManager = LocalFocusManager.current
   val listState = rememberLazyListState()
   // Keep a newly added set in view.
   var lastCount by remember { mutableIntStateOf(current.size) }
@@ -117,15 +113,13 @@ fun LogScreen(
     containerColor = Palette.Background,
     topBar = {
       DetailTopBar(exercise.name, onBack) {
-        IconButton(onClick = onOpenExercise) { Icon(Icons.Chart, "History and progress", tint = exercise.category.color) }
+        IconButton(onClick = onOpenExercise) { Icon(Icons.Chart, "History and progress", tint = Palette.Accent) }
       }
     },
   ) { padding ->
     LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp)) {
       item {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
-          CategoryBadge(exercise.category)
-          Spacer(Modifier.width(8.dp))
           Row(
             Modifier.clip(CircleShape).background(Palette.Surface).clickable { pickDate = true }.padding(horizontal = 12.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -149,7 +143,7 @@ fun LogScreen(
               Column(Modifier.weight(1f)) {
                 SectionLabel("Last time · ${formatDay(previous.date, today)}")
                 Spacer(Modifier.height(4.dp))
-                SummaryText(summarize(previous.sets, unit), size = 22.sp)
+                SessionSets(previous.sets, unit, Modifier.padding(top = 2.dp), size = 22.sp)
               }
               TextButton(onClick = {
                 val s = previous.sets.first()
@@ -164,14 +158,22 @@ fun LogScreen(
       // ---- Steppers --------------------------------------------------------------------
       item {
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-          Stepper("Reps", reps.toString(), { reps = max(1, reps - 1) }, { reps += 1 }, { editReps = true }, Modifier.weight(1f))
+          Stepper(
+            "Reps",
+            reps.toString(),
+            { reps = max(1, reps - 1) },
+            { reps += 1 },
+            onValueTyped = { t -> t.toIntOrNull()?.takeIf { it > 0 }?.let { reps = it } },
+            modifier = Modifier.weight(1f),
+          )
           Stepper(
             "Weight (${unit.label})",
             formatNumber(weight),
             { weight = max(0.0, weight - step) },
             { weight += step },
-            { editWeight = true },
-            Modifier.weight(1f),
+            onValueTyped = { t -> t.toDoubleOrNull()?.takeIf { it >= 0 }?.let { weight = it } },
+            modifier = Modifier.weight(1f),
+            decimal = true,
             onMinusLong = { weight = max(0.0, weight - step / 2) },
             onPlusLong = { weight += step / 2 },
           )
@@ -181,6 +183,7 @@ fun LogScreen(
         PrimaryButton(
           "Add set",
           onClick = {
+            focusManager.clearFocus()
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
             onAddSet(date, reps, fromDisplay(weight, unit))
           },
@@ -193,7 +196,7 @@ fun LogScreen(
       item {
         Column(Modifier.padding(top = 24.dp, bottom = 8.dp, start = 4.dp)) {
           SectionLabel(if (date == today) "Today" else formatDay(date, today))
-          if (current.isNotEmpty()) SummaryText(summarize(current, unit), Modifier.padding(top = 2.dp), size = 24.sp, color = exercise.category.color)
+          if (current.isNotEmpty()) SessionSets(current, unit, Modifier.padding(top = 4.dp), size = 24.sp)
           else Text("No sets yet", style = MaterialTheme.typography.bodyMedium, color = Palette.TextTertiary, modifier = Modifier.padding(top = 4.dp))
         }
       }
@@ -203,18 +206,6 @@ fun LogScreen(
     }
   }
 
-  if (editReps) {
-    NumberDialog("Reps", reps.toString(), decimal = false, onDismiss = { editReps = false }) { v ->
-      v.toDoubleOrNull()?.toInt()?.takeIf { it > 0 }?.let { reps = it }
-      editReps = false
-    }
-  }
-  if (editWeight) {
-    NumberDialog("Weight (${unit.label})", formatNumber(weight), decimal = true, onDismiss = { editWeight = false }) { v ->
-      v.toDoubleOrNull()?.takeIf { it >= 0 }?.let { weight = it }
-      editWeight = false
-    }
-  }
   if (pickDate) {
     DatePickDialog(date, today, onDismiss = { pickDate = false }) {
       date = it

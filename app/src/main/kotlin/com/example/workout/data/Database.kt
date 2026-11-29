@@ -18,7 +18,7 @@ class WorkoutDb(context: Context) : SQLiteOpenHelper(context, "liftlog.db", null
       """CREATE TABLE exercise(
         id TEXT PRIMARY KEY NOT NULL,
         name TEXT NOT NULL,
-        category TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT '', -- unused since muscle groups were removed
         archived INTEGER NOT NULL DEFAULT 0,
         created_at INTEGER NOT NULL)"""
     )
@@ -39,9 +39,9 @@ class WorkoutDb(context: Context) : SQLiteOpenHelper(context, "liftlog.db", null
   fun loadAll(): AppData {
     val db = readableDatabase
     val exercises = buildList {
-      db.rawQuery("SELECT id, name, category, archived, created_at FROM exercise", null).use { c ->
+      db.rawQuery("SELECT id, name, archived, created_at FROM exercise", null).use { c ->
         while (c.moveToNext()) {
-          add(Exercise(c.getString(0), c.getString(1), Category.parse(c.getString(2)), c.getInt(3) != 0, c.getLong(4)))
+          add(Exercise(c.getString(0), c.getString(1), c.getInt(2) != 0, c.getLong(3)))
         }
       }
     }
@@ -87,7 +87,7 @@ class WorkoutDb(context: Context) : SQLiteOpenHelper(context, "liftlog.db", null
     ContentValues().apply {
       put("id", id)
       put("name", name)
-      put("category", category.name)
+      put("category", "") // legacy NOT NULL column (v1 databases)
       put("archived", if (archived) 1 else 0)
       put("created_at", createdAt)
     }

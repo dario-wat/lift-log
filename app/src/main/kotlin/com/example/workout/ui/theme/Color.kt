@@ -1,7 +1,6 @@
 package com.example.workout.ui.theme
 
 import androidx.compose.ui.graphics.Color
-import com.example.workout.data.Category
 
 object Palette {
   val Background = Color(0xFF0D0F14)
@@ -16,16 +15,5 @@ object Palette {
   val AccentSoft = Color(0xFFFFB37A)
   val OnAccent = Color(0xFF1A0F06)
   val Danger = Color(0xFFFF6B6B)
+  val Positive = Color(0xFF69DB7C)
 }
-
-val Category.color: Color
-  get() =
-    when (this) {
-      Category.CHEST -> Color(0xFFFF6B6B)
-      Category.BACK -> Color(0xFF4DABF7)
-      Category.LEGS -> Color(0xFF69DB7C)
-      Category.SHOULDERS -> Color(0xFFFFD43B)
-      Category.ARMS -> Color(0xFFB197FC)
-      Category.CORE -> Color(0xFF38D9A9)
-      Category.OTHER -> Color(0xFFADB5BD)
-    }

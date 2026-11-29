@@ -1,12 +1,5 @@
 package com.example.workout.ui.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,6 +29,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.delay
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,11 +69,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.workout.data.Category
+import com.example.workout.data.SetEntry
+import com.example.workout.data.WeightUnit
+import com.example.workout.domain.formatWeight
+import com.example.workout.domain.weightRows
 import com.example.workout.ui.theme.Barlow
 import com.example.workout.ui.theme.Inter
 import com.example.workout.ui.theme.Palette
-import com.example.workout.ui.theme.color
 
 @Composable
 fun AppCard(
@@ -85,37 +99,6 @@ fun AppCard(
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color = Palette.TextSecondary) {
   Text(text.uppercase(), modifier = modifier, style = MaterialTheme.typography.labelMedium, color = color)
-}
-
-@Composable
-fun CategoryDot(category: Category, size: Dp = 10.dp) {
-  Box(Modifier.size(size).clip(CircleShape).background(category.color))
-}
-
-/** Rounded square with the category color: used as the leading "icon" of an exercise row. */
-@Composable
-fun CategoryMark(category: Category, size: Dp = 40.dp) {
-  Box(
-    Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(category.color.copy(alpha = 0.16f)),
-    contentAlignment = Alignment.Center,
-  ) {
-    Icon(Icons.Dumbbell, contentDescription = null, tint = category.color, modifier = Modifier.size(size * 0.55f))
-  }
-}
-
-@Composable
-fun CategoryBadge(category: Category, modifier: Modifier = Modifier) {
-  Row(
-    modifier
-      .clip(CircleShape)
-      .background(category.color.copy(alpha = 0.14f))
-      .padding(horizontal = 10.dp, vertical = 4.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    CategoryDot(category, 7.dp)
-    Spacer(Modifier.width(6.dp))
-    Text(category.label, style = MaterialTheme.typography.labelMedium, color = category.color)
-  }
 }
 
 @Composable
@@ -188,56 +171,144 @@ fun StatTile(label: String, value: String, modifier: Modifier = Modifier, unit: 
 }
 
 /**
- * Renders a summary like "3×10 @ 135 lb" with the numbers emphasized
- * (condensed bold) and the connective characters dimmed.
+ * A session's sets as one row per weight, weights in an aligned column:
+ *
+ *   125 lb   3×8 · 2×7
+ *   130 lb   1×7
  */
 @Composable
-fun SummaryText(text: String, modifier: Modifier = Modifier, size: TextUnit = 20.sp, color: Color = Palette.TextPrimary, maxLines: Int = 2) {
-  val dim = Palette.TextSecondary
-  val annotated = buildAnnotatedString {
-    val tokens = Regex("""(\d+(?:\.\d+)?|BW)|([^\dB]+|B)""").findAll(text)
-    for (t in tokens) {
-      val s = t.value
-      if (t.groups[1] != null) withStyle(SpanStyle(color = color, fontWeight = FontWeight.Bold)) { append(s) }
-      else withStyle(SpanStyle(color = dim, fontWeight = FontWeight.Medium)) { append(s) }
+fun SessionSets(sets: List<SetEntry>, unit: WeightUnit, modifier: Modifier = Modifier, size: TextUnit = 20.sp, weightColor: Color = Palette.AccentSoft) {
+  val rows = remember(sets) { weightRows(sets) }
+  Layout(
+    modifier = modifier,
+    content = {
+      rows.forEach { r ->
+        Text(
+          buildAnnotatedString {
+            withStyle(SpanStyle(color = weightColor, fontWeight = FontWeight.Bold)) { append(formatWeight(r.weightLb, unit)) }
+            if (r.weightLb > 0) {
+              withStyle(SpanStyle(color = Palette.TextSecondary, fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = size * 0.6f)) { append(" ${unit.label}") }
+            }
+          },
+          fontFamily = Barlow, fontSize = size, maxLines = 1, softWrap = false,
+        )
+        Text(
+          buildAnnotatedString {
+            r.groups.forEachIndexed { i, g ->
+              if (i > 0) withStyle(SpanStyle(color = Palette.TextTertiary)) { append("  ·  ") }
+              withStyle(SpanStyle(color = Palette.TextPrimary, fontWeight = FontWeight.Bold)) { append(g.count.toString()) }
+              withStyle(SpanStyle(color = Palette.TextSecondary, fontWeight = FontWeight.Medium)) { append("×") }
+              withStyle(SpanStyle(color = Palette.TextPrimary, fontWeight = FontWeight.Bold)) { append(g.reps.toString()) }
+            }
+          },
+          fontFamily = Barlow, fontSize = size, lineHeight = size * 1.15f,
+        )
+      }
+    },
+  ) { measurables, c ->
+    val gap = 14.dp.roundToPx()
+    val rowGap = 2.dp.roundToPx()
+    val weights = measurables.filterIndexed { i, _ -> i % 2 == 0 }.map { it.measure(Constraints()) }
+    val colW = (weights.maxOfOrNull { it.width } ?: 0) + gap
+    val groupMax = if (c.hasBoundedWidth) (c.maxWidth - colW).coerceAtLeast(0) else Constraints.Infinity
+    val groups = measurables.filterIndexed { i, _ -> i % 2 == 1 }.map { it.measure(Constraints(maxWidth = groupMax)) }
+    val heights = weights.indices.map { maxOf(weights[it].height, groups[it].height) }
+    val height = heights.sum() + rowGap * (heights.size - 1).coerceAtLeast(0)
+    val width = colW + (groups.maxOfOrNull { it.width } ?: 0)
+    layout(if (c.hasBoundedWidth) width.coerceIn(c.minWidth, c.maxWidth) else width, height) {
+      var y = 0
+      weights.indices.forEach { i ->
+        weights[i].placeRelative(0, y)
+        groups[i].placeRelative(colW, y)
+        y += heights[i] + rowGap
+      }
     }
   }
-  Text(annotated, modifier = modifier, fontFamily = Barlow, fontSize = size, maxLines = maxLines, overflow = TextOverflow.Ellipsis, lineHeight = size * 1.15f)
 }
 
-/** Big number with − / + buttons. Tap the number to type a value. */
+/**
+ * Big number with − / + buttons. Tap the number to type a new value in place: the field
+ * empties (old value shown as a hint) and every valid keystroke is passed to [onValueTyped],
+ * so the caller always holds what's on screen. Leaving the field shows the accepted value.
+ */
 @Composable
 fun Stepper(
   label: String,
   value: String,
   onMinus: () -> Unit,
   onPlus: () -> Unit,
-  onValueClick: () -> Unit,
+  onValueTyped: (String) -> Unit,
   modifier: Modifier = Modifier,
+  decimal: Boolean = false,
   onMinusLong: (() -> Unit)? = null,
   onPlusLong: (() -> Unit)? = null,
 ) {
   val haptic = LocalHapticFeedback.current
+  val focusManager = LocalFocusManager.current
+  var focused by remember { mutableStateOf(false) }
+  var field by remember { mutableStateOf(TextFieldValue(value)) }
+  var commits by remember { mutableIntStateOf(0) }
+  LaunchedEffect(value, commits) { if (!focused) field = TextFieldValue(value) }
+  // Empty the field once focused. Done after the focusing tap has been fully processed, because
+  // that tap writes the old text back (with its cursor position) right after focus changes.
+  LaunchedEffect(focused) {
+    if (focused) {
+      delay(60)
+      field = TextFieldValue("")
+    }
+  }
+  val allowed = if (decimal) Regex("""\d{0,4}([.,]\d{0,2})?""") else Regex("""\d{0,3}""")
+  val style = MaterialTheme.typography.displayLarge.copy(textAlign = TextAlign.Center)
+  // Fixed height so focusing/emptying the field never shifts the layout (scales with font size).
+  val fieldHeight = with(LocalDensity.current) { style.lineHeight.toDp() } + 16.dp
+
   AppCard(modifier, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)) {
     SectionLabel(label, Modifier.align(Alignment.CenterHorizontally))
     Spacer(Modifier.height(4.dp))
-    AnimatedContent(
-      targetState = value,
-      transitionSpec = {
-        val up = (targetState.toDoubleOrNull() ?: 0.0) > (initialState.toDoubleOrNull() ?: 0.0)
-        (slideInVertically(tween(160)) { if (up) it / 2 else -it / 2 } + fadeIn(tween(160))) togetherWith
-          (slideOutVertically(tween(160)) { if (up) -it / 2 else it / 2 } + fadeOut(tween(120)))
+    BasicTextField(
+      value = field,
+      onValueChange = {
+        if (allowed.matches(it.text)) {
+          field = it
+          val t = it.text.replace(',', '.')
+          if (t.isNotEmpty() && t != ".") onValueTyped(t)
+        }
       },
-      modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onValueClick),
-      contentAlignment = Alignment.Center,
-      label = "stepper",
-    ) { v ->
-      Text(v, style = MaterialTheme.typography.displayLarge, color = Palette.TextPrimary, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-    }
+      singleLine = true,
+      textStyle = style.copy(color = Palette.TextPrimary),
+      cursorBrush = SolidColor(Palette.Accent),
+      keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number, imeAction = ImeAction.Done),
+      keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+      modifier = Modifier
+        .fillMaxWidth()
+        .height(fieldHeight)
+        .clip(RoundedCornerShape(12.dp))
+        .background(if (focused) Palette.SurfaceHigh else Color.Transparent)
+        .then(if (focused) Modifier.border(1.5.dp, Palette.Accent, RoundedCornerShape(12.dp)) else Modifier)
+        .onFocusChanged { f ->
+          if (f.isFocused && !focused) {
+            focused = true
+          } else if (!f.isFocused && focused) {
+            focused = false
+            commits++ // re-sync the field with the accepted value
+          }
+        },
+      decorationBox = { inner ->
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+          if (focused && field.text.isEmpty()) Text(value, style = style, color = Palette.TextTertiary, maxLines = 1)
+          inner()
+        }
+      },
+    )
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-      StepButton("−", Modifier.weight(1f), { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onMinus() }, onMinusLong)
-      StepButton("+", Modifier.weight(1f), { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onPlus() }, onPlusLong)
+      fun tap(action: () -> Unit): () -> Unit = {
+        focusManager.clearFocus()
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        action()
+      }
+      StepButton("−", Modifier.weight(1f), tap(onMinus), onMinusLong?.let { tap(it) })
+      StepButton("+", Modifier.weight(1f), tap(onPlus), onPlusLong?.let { tap(it) })
     }
   }
 }

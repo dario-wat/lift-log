@@ -2,8 +2,6 @@ package com.example.workout.ui.dialogs
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,16 +37,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.workout.data.Category
 import com.example.workout.data.SetEntry
 import com.example.workout.data.WeightUnit
 import com.example.workout.domain.formatNumber
 import com.example.workout.domain.fromDisplay
 import com.example.workout.domain.toDisplay
-import com.example.workout.ui.components.CategoryDot
-import com.example.workout.ui.components.Pill
 import com.example.workout.ui.theme.Palette
-import com.example.workout.ui.theme.color
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -63,33 +57,6 @@ private fun fieldColors() =
     focusedContainerColor = Palette.Background,
     unfocusedContainerColor = Palette.Background,
   )
-
-/** Single numeric field, auto-focused with the value selected so typing replaces it. */
-@Composable
-fun NumberDialog(title: String, initial: String, decimal: Boolean, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
-  var value by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
-  val focus = remember { FocusRequester() }
-  LaunchedEffect(Unit) { focus.requestFocus() }
-  AlertDialog(
-    onDismissRequest = onDismiss,
-    containerColor = Palette.SurfaceHigh,
-    title = { Text(title, style = MaterialTheme.typography.headlineSmall) },
-    text = {
-      OutlinedTextField(
-        value = value,
-        onValueChange = { v -> if (v.text.all { it.isDigit() || (decimal && it == '.') }) value = v },
-        singleLine = true,
-        textStyle = MaterialTheme.typography.displaySmall,
-        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onConfirm(value.text) }),
-        colors = fieldColors(),
-        modifier = Modifier.fillMaxWidth().focusRequester(focus),
-      )
-    },
-    confirmButton = { TextButton(onClick = { onConfirm(value.text) }) { Text("OK", color = Palette.Accent) } },
-    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = Palette.TextSecondary) } },
-  )
-}
 
 @Composable
 fun EditSetDialog(set: SetEntry, unit: WeightUnit, onDismiss: () -> Unit, onSave: (SetEntry) -> Unit, onDelete: () -> Unit) {
@@ -165,19 +132,16 @@ fun DatePickDialog(initial: LocalDate, today: LocalDate, onDismiss: () -> Unit, 
   }
 }
 
-/** Name + category. Used both for creating and editing an exercise. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Exercise name. Used both for creating and renaming an exercise. */
 @Composable
 fun ExerciseDialog(
   title: String,
   initialName: String,
-  initialCategory: Category,
   validate: (String) -> String?,
   onDismiss: () -> Unit,
-  onSave: (String, Category) -> Unit,
+  onSave: (String) -> Unit,
 ) {
   var name by rememberSaveable { mutableStateOf(initialName) }
-  var category by rememberSaveable { mutableStateOf(initialCategory) }
   var touched by rememberSaveable { mutableStateOf(false) }
   val error = validate(name)
   val focus = remember { FocusRequester() }
@@ -199,18 +163,10 @@ fun ExerciseDialog(
           colors = fieldColors(),
           modifier = Modifier.fillMaxWidth().focusRequester(focus),
         )
-        Spacer(Modifier.height(8.dp))
-        Text("MUSCLE GROUP", style = MaterialTheme.typography.labelMedium, color = Palette.TextSecondary)
-        Spacer(Modifier.height(8.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Category.entries.forEach { c ->
-            Pill(c.label, c == category, { category = c }, color = c.color, leading = { CategoryDot(c, 8.dp) })
-          }
-        }
       }
     },
     confirmButton = {
-      TextButton(enabled = error == null, onClick = { onSave(name.trim(), category) }) { Text("Save", color = if (error == null) Palette.Accent else Palette.TextTertiary) }
+      TextButton(enabled = error == null, onClick = { onSave(name.trim()) }) { Text("Save", color = if (error == null) Palette.Accent else Palette.TextTertiary) }
     },
     dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = Palette.TextSecondary) } },
   )

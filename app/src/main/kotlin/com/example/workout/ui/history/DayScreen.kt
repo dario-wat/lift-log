@@ -1,5 +1,6 @@
 package com.example.workout.ui.history
 
+import com.example.workout.ui.components.SessionSets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -28,21 +29,17 @@ import com.example.workout.data.WeightUnit
 import com.example.workout.domain.formatCompact
 import com.example.workout.domain.formatDayLong
 import com.example.workout.domain.relativeDay
-import com.example.workout.domain.summarize
 import com.example.workout.domain.toDisplay
 import com.example.workout.domain.volumeLb
 import com.example.workout.ui.components.AppCard
-import com.example.workout.ui.components.CategoryMark
 import com.example.workout.ui.components.DetailTopBar
 import com.example.workout.ui.components.EmptyState
 import com.example.workout.ui.components.PrimaryButton
 import com.example.workout.ui.components.StatTile
-import com.example.workout.ui.components.SummaryText
 import com.example.workout.ui.log.SetRow
 import com.example.workout.ui.preview.SampleData
 import com.example.workout.ui.theme.Palette
 import com.example.workout.ui.theme.WorkoutTheme
-import com.example.workout.ui.theme.color
 import java.time.LocalDate
 
 /** Everything done on one day. Tapping an exercise opens it in the Log screen for that date. */
@@ -57,7 +54,6 @@ fun DayScreen(
   onAddExercise: () -> Unit,
 ) {
   val sessions = data.sessionsOn(date)
-  val all = sessions.flatMap { it.sets }
   Scaffold(
     containerColor = Palette.Background,
     topBar = { DetailTopBar(formatDayLong(date), onBack) },
@@ -73,25 +69,11 @@ fun DayScreen(
         item { EmptyState("Nothing logged", "Add an exercise to this day.") }
         return@LazyColumn
       }
-      item {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 12.dp)) {
-          StatTile("Exercises", sessions.size.toString(), Modifier.weight(1f))
-          StatTile("Sets", all.size.toString(), Modifier.weight(1f))
-          StatTile("Reps", all.sumOf { it.reps }.toString(), Modifier.weight(1f))
-        }
-      }
-      item {
-        StatTile("Total lifted", formatCompact(toDisplay(volumeLb(all), unit)), Modifier.fillMaxWidth().padding(bottom = 12.dp), unit = unit.label, accent = Palette.AccentSoft)
-      }
       items(sessions, key = { it.exerciseId }) { s ->
         val ex = data.exerciseById[s.exerciseId] ?: return@items
         AppCard(Modifier.fillMaxWidth().padding(bottom = 10.dp), onClick = { onOpenSession(ex.id) }) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            CategoryMark(ex.category, 36.dp)
-            Spacer(Modifier.width(12.dp))
-            Text(ex.name, style = MaterialTheme.typography.titleMedium, color = Palette.TextPrimary)
-          }
-          SummaryText(summarize(s.sets, unit), Modifier.padding(top = 8.dp, bottom = 6.dp), size = 22.sp, color = ex.category.color)
+          Text(ex.name, style = MaterialTheme.typography.titleMedium, color = Palette.TextPrimary)
+          SessionSets(s.sets, unit, Modifier.padding(top = 6.dp, bottom = 6.dp), size = 22.sp)
           s.sets.forEachIndexed { i, set ->
             SetRow(i + 1, set, unit, onClick = { onOpenSession(ex.id) }, modifier = Modifier.padding(top = 6.dp), showTime = false, background = Palette.SurfaceHigh)
           }

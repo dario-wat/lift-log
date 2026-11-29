@@ -64,14 +64,24 @@ fun groupSets(sets: List<SetEntry>): List<SetGroup> {
   return out
 }
 
-fun SetGroup.format(unit: WeightUnit): String = "$count×$reps @ ${formatWeight(weightLb, unit)}"
+/** All sets done at one weight: "125 lb  3×8 · 2×7". */
+data class WeightRow(val weightLb: Double, val groups: List<SetGroup>)
 
-/** "3×10 @ 135 lb" or "2×7 @ 135, 3×6 @ 135 lb". The unit is printed once, at the end. */
+/** One row per distinct weight (in the order first used); reps grouped consecutively within it. */
+fun weightRows(sets: List<SetEntry>): List<WeightRow> =
+  sets.groupBy { it.weightLb }.map { (w, s) -> WeightRow(w, groupSets(s)) }
+
+fun SetGroup.label(): String = "$count×$reps"
+
+/**
+ * One-line form for tight spots: "3×8, 2×7 @ 125 · 1×7 @ 130 lb".
+ * Grouped by weight so two weights never blur together; the unit is printed once, at the end.
+ */
 fun summarize(sets: List<SetEntry>, unit: WeightUnit): String {
   if (sets.isEmpty()) return ""
-  val groups = groupSets(sets)
-  val text = groups.joinToString(", ") { it.format(unit) }
-  return if (groups.all { it.weightLb == 0.0 }) text else "$text ${unit.label}"
+  val rows = weightRows(sets)
+  val text = rows.joinToString(" · ") { r -> r.groups.joinToString(", ") { it.label() } + " @ " + formatWeight(r.weightLb, unit) }
+  return if (rows.all { it.weightLb == 0.0 }) text else "$text ${unit.label}"
 }
 
 // ---------------------------------------------------------------------------------------------

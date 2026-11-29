@@ -43,8 +43,8 @@ class Repository(private val context: Context) {
       if (loaded.exercises.isEmpty() && !prefs.getBoolean("seeded", false)) {
         val now = System.currentTimeMillis()
         db.transaction { tx ->
-          SEED_EXERCISES.forEachIndexed { i, (name, cat) ->
-            db.upsertExercise(Exercise(UUID.randomUUID().toString(), name, cat, false, now + i), tx)
+          SEED_EXERCISES.forEachIndexed { i, name ->
+            db.upsertExercise(Exercise(UUID.randomUUID().toString(), name, false, now + i), tx)
           }
         }
         prefs.edit().putBoolean("seeded", true).apply()
@@ -97,8 +97,8 @@ class Repository(private val context: Context) {
     return null
   }
 
-  fun addExercise(name: String, category: Category): Exercise {
-    val e = Exercise(UUID.randomUUID().toString(), name.trim(), category, false, System.currentTimeMillis())
+  fun addExercise(name: String): Exercise {
+    val e = Exercise(UUID.randomUUID().toString(), name.trim(), false, System.currentTimeMillis())
     publish(exercises = current.exercises + e)
     scope.launch { db.upsertExercise(e) }
     return e

@@ -1,5 +1,6 @@
 package com.example.workout.ui.history
 
+import com.example.workout.ui.components.SessionSets
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -45,25 +46,16 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.workout.data.AppData
-import com.example.workout.data.Category
 import com.example.workout.data.Session
 import com.example.workout.data.WeightUnit
-import com.example.workout.domain.formatCompact
 import com.example.workout.domain.formatDayLong
-import com.example.workout.domain.summarize
-import com.example.workout.domain.toDisplay
-import com.example.workout.domain.volumeLb
 import com.example.workout.ui.components.AppCard
-import com.example.workout.ui.components.CategoryDot
 import com.example.workout.ui.components.EmptyState
 import com.example.workout.ui.components.ScreenTitle
 import com.example.workout.ui.components.SectionLabel
-import com.example.workout.ui.components.StatTile
-import com.example.workout.ui.components.SummaryText
 import com.example.workout.ui.preview.SampleData
 import com.example.workout.ui.theme.Palette
 import com.example.workout.ui.theme.WorkoutTheme
-import com.example.workout.ui.theme.color
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -79,9 +71,6 @@ fun HistoryScreen(
 ) {
   var month by rememberSaveable { mutableStateOf(YearMonth.from(today)) }
   val days = remember(data, month) { data.sessionsByDate.filter { YearMonth.from(it.first) == month } }
-  val dominant = remember(data) {
-    data.sessionsByDate.associate { (d, sessions) -> d to dominantCategory(data, sessions) }
-  }
 
   LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
     item { ScreenTitle("History") }
@@ -102,15 +91,7 @@ fun HistoryScreen(
             (slideInHorizontally { if (fwd) it / 3 else -it / 3 } + fadeIn()) togetherWith (slideOutHorizontally { if (fwd) -it / 3 else it / 3 } + fadeOut())
           },
           label = "month",
-        ) { m -> MonthGrid(m, today, dominant, onOpenDay) }
-      }
-    }
-    item {
-      val sets = days.flatMap { it.second }.flatMap { it.sets }
-      Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatTile("Workouts", days.size.toString(), Modifier.weight(1f))
-        StatTile("Sets", sets.size.toString(), Modifier.weight(1f))
-        StatTile("Volume", formatCompact(toDisplay(volumeLb(sets), unit)), Modifier.weight(1f), unit = unit.label)
+        ) { m -> MonthGrid(m, today, data.workoutDates, onOpenDay) }
       }
     }
     if (days.isEmpty()) {
@@ -124,11 +105,8 @@ fun HistoryScreen(
   }
 }
 
-fun dominantCategory(data: AppData, sessions: List<Session>): Category =
-  sessions.groupingBy { data.exerciseById[it.exerciseId]?.category ?: Category.OTHER }.eachCount().maxByOrNull { it.value }?.key ?: Category.OTHER
-
 @Composable
-private fun MonthGrid(month: YearMonth, today: LocalDate, trained: Map<LocalDate, Category>, onOpenDay: (LocalDate) -> Unit) {
+private fun MonthGrid(month: YearMonth, today: LocalDate, trained: Set<LocalDate>, onOpenDay: (LocalDate) -> Unit) {
   val first = month.atDay(1)
   val offset = first.dayOfWeek.value - 1 // Monday-first
   val cells = offset + month.lengthOfMonth()
@@ -145,22 +123,22 @@ private fun MonthGrid(month: YearMonth, today: LocalDate, trained: Map<LocalDate
           Box(Modifier.weight(1f).aspectRatio(1f).padding(3.dp), contentAlignment = Alignment.Center) {
             if (idx in 0 until month.lengthOfMonth()) {
               val d = first.plusDays(idx.toLong())
-              val cat = trained[d]
+              val did = d in trained
               val isToday = d == today
               Box(
                 Modifier
                   .fillMaxSize()
                   .clip(CircleShape)
-                  .background(cat?.color?.copy(alpha = 0.85f) ?: Palette.Surface)
-                  .then(if (isToday) Modifier.border(2.dp, Palette.Accent, CircleShape) else Modifier)
-                  .then(if (cat != null) Modifier.clickable { onOpenDay(d) } else Modifier),
+                  .background(if (did) Palette.Accent else Palette.Surface)
+                  .then(if (isToday && !did) Modifier.border(2.dp, Palette.Accent, CircleShape) else Modifier)
+                  .then(if (d <= today) Modifier.clickable { onOpenDay(d) } else Modifier),
                 contentAlignment = Alignment.Center,
               ) {
                 Text(
                   d.dayOfMonth.toString(),
                   style = MaterialTheme.typography.labelLarge,
                   color = when {
-                    cat != null -> Palette.Background
+                    did -> Palette.OnAccent
                     d > today -> Palette.TextTertiary.copy(alpha = 0.5f)
                     else -> Palette.TextSecondary
                   },
@@ -177,20 +155,12 @@ private fun MonthGrid(month: YearMonth, today: LocalDate, trained: Map<LocalDate
 @Composable
 fun DayCard(date: LocalDate, sessions: List<Session>, data: AppData, unit: WeightUnit, modifier: Modifier = Modifier, onClick: () -> Unit) {
   AppCard(modifier.fillMaxWidth(), onClick = onClick) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-      Text(formatDayLong(date), style = MaterialTheme.typography.titleMedium, color = Palette.TextPrimary, modifier = Modifier.weight(1f))
-      val all = sessions.flatMap { it.sets }
-      Text("${all.size} sets · ${formatCompact(toDisplay(volumeLb(all), unit))} ${unit.label}", style = MaterialTheme.typography.bodySmall, color = Palette.TextTertiary)
-    }
-    Spacer(Modifier.height(10.dp))
+    Text(formatDayLong(date), style = MaterialTheme.typography.titleMedium, color = Palette.TextPrimary)
+    Spacer(Modifier.height(4.dp))
     sessions.forEach { s ->
       val ex = data.exerciseById[s.exerciseId] ?: return@forEach
-      Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        CategoryDot(ex.category, 8.dp)
-        Spacer(Modifier.width(10.dp))
-        Text(ex.name, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-      }
-      SummaryText(summarize(s.sets, unit), Modifier.padding(start = 18.dp), size = 18.sp)
+      Text(ex.name, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+      SessionSets(s.sets, unit, Modifier.padding(top = 2.dp), size = 18.sp)
     }
   }
 }

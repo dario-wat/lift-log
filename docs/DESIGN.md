@@ -300,3 +300,18 @@ I argued against my own plan. Each item lists the challenge, my verdict, and any
 - **Starter library:** seed names match the user's existing Simple Workout Log names where possible, so importing merged 19 of 25 exercises onto seeds.
 - **PR dots** on the chart mark sessions that beat every earlier session (all time), not just the visible range.
 - **Verified on emulator:** import of the real backup (2,093 sets / 164 workouts), logging, chart, history, kg toggle, JSON export, and re-import dedupe of both file types.
+
+### Releases
+- Private GitHub repo; pushing a tag `vX.Y` runs `.github/workflows/release.yml` (unit tests → signed `assembleRelease` → APK attached to a GitHub Release).
+- `versionName` comes from the tag, `versionCode` from the commit count. Local builds report `dev`.
+- Signing: a release keystore kept outside the repo, referenced locally by the gitignored `keystore.properties` and in CI by repo secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`. Every release must use this key or the phone refuses the update.
+- Debug builds use the application ID suffix `.debug`, so they install alongside the release app.
+- On the phone: Obtainium tracks the repo's Releases (private repo → GitHub token in Obtainium).
+
+## 10. v1.1 changes (2026-11-29, from first use on the phone)
+- **Set summaries** are now one row per weight, with the weight in a bold accent column: `125 lb  3×8 · 2×7` / `130 lb  1×7` (replaces D5's single line, where two weights blurred together). One-line places (exercise list, chart caption) use `3×8, 2×7 @ 125 · 1×7 @ 130 lb`.
+- **Muscle groups removed entirely**: no category on exercises, no filter pills, no colour coding; the calendar and charts use the accent colour. The DB keeps the old `category` column (written as ''); JSON backups no longer contain it, and older backups that do still import.
+- **Home**: "This week" stats and "Quick log" removed; "Last workout" heading smaller. Tapping a week-strip day rings it and swaps the card below to that day's session, labelled "3 days ago · Thu, Nov 26" (defaults to the last workout; tap the card to open the day).
+- **History**: month stat tiles and the per-day "sets · volume" text removed. **Day view**: stat tiles removed.
+- **Exercise screen**: split into **History** (default) and **Graphs** tabs; the "N sessions · since" line is gone (an "Archived" note shows only when archived).
+- **Log screen**: reps/weight are edited in place (tap the number: it empties with the old value as a grey hint; every valid keystroke updates the value; the number popup is gone).
