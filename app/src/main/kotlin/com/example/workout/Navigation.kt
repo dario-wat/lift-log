@@ -30,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -53,6 +54,8 @@ import com.example.workout.ui.history.HistoryScreen
 import com.example.workout.ui.home.HomeScreen
 import com.example.workout.ui.log.LogScreen
 import com.example.workout.ui.settings.SettingsScreen
+import com.example.workout.ui.settings.UpdateRow
+import com.example.workout.update.Updater
 import com.example.workout.ui.theme.Palette
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -241,6 +244,10 @@ private fun SettingsRoute(data: AppData, unit: WeightUnit, repo: Repository, onB
     }
   }
 
+  val updater = (LocalContext.current.applicationContext as WorkoutApp).updater
+  val updateState by updater.state.collectAsState()
+  val update = updateRow(updater, updateState)
+
   val first = data.sets.minOfOrNull { it.date }
   val stats = "${data.sets.size} sets · ${data.exercises.size} exercises" +
     (first?.let { " · since " + it.format(DateTimeFormatter.ofPattern("MMM yyyy", Locale.US)) } ?: "")
@@ -250,6 +257,8 @@ private fun SettingsRoute(data: AppData, unit: WeightUnit, repo: Repository, onB
     onUnit = repo::setUnit,
     onExport = { exportLauncher.launch("liftlog-${LocalDate.now()}.json") },
     onImport = { importLauncher.launch(arrayOf("*/*")) },
+    update = update,
+    onUpdate = updater::onAction,
   )
 
   plan?.let { p ->
@@ -274,5 +283,20 @@ private fun SettingsRoute(data: AppData, unit: WeightUnit, repo: Repository, onB
         }
       },
     )
+  }
+}
+
+private fun updateRow(updater: Updater, state: Updater.State): UpdateRow {
+  val v = updater.currentVersion
+  if (!updater.canUpdate) return UpdateRow("Check for updates", "Development build: install updates from the computer.", enabled = false)
+  return when (state) {
+    Updater.State.Idle -> UpdateRow("Check for updates", "Version $v")
+    Updater.State.Checking -> UpdateRow("Checking for updates…", "Version $v", busy = true)
+    Updater.State.UpToDate -> UpdateRow("Check for updates", "You're on the latest version ($v).")
+    is Updater.State.Available ->
+      UpdateRow("Update to ${state.version}", "Tap to download (%.1f MB) and install. Your data stays.".format(Locale.US, state.bytes / 1_048_576.0))
+    is Updater.State.Downloading -> UpdateRow("Downloading ${state.version}…", "${state.percent}%", busy = true)
+    Updater.State.Installing -> UpdateRow("Installing…", "Confirm the update when Android asks.", busy = true)
+    is Updater.State.Failed -> UpdateRow("Check for updates", state.message)
   }
 }

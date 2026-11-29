@@ -302,11 +302,11 @@ I argued against my own plan. Each item lists the challenge, my verdict, and any
 - **Verified on emulator:** import of the real backup (2,093 sets / 164 workouts), logging, chart, history, kg toggle, JSON export, and re-import dedupe of both file types.
 
 ### Releases
-- Private GitHub repo; pushing a tag `vX.Y` runs `.github/workflows/release.yml` (unit tests → signed `assembleRelease` → APK attached to a GitHub Release).
+- Public GitHub repo (made public 2026-11-29 so the app can read Releases without a token); pushing a tag `vX.Y` runs `.github/workflows/release.yml` (unit tests → signed `assembleRelease` → APK attached to a GitHub Release).
 - `versionName` comes from the tag, `versionCode` from the commit count. Local builds report `dev`.
 - Signing: a release keystore kept outside the repo, referenced locally by the gitignored `keystore.properties` and in CI by repo secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`. Every release must use this key or the phone refuses the update.
 - Debug builds use the application ID suffix `.debug`, so they install alongside the release app.
-- On the phone: Obtainium tracks the repo's Releases (private repo → GitHub token in Obtainium).
+- On the phone: the app updates itself (see §11). Obtainium is no longer needed.
 
 ## 10. v1.1 changes (2026-11-29, from first use on the phone)
 - **Set summaries** are now one row per weight, with the weight in a bold accent column: `125 lb  3×8 · 2×7` / `130 lb  1×7` (replaces D5's single line, where two weights blurred together). One-line places (exercise list, chart caption) use `3×8, 2×7 @ 125 · 1×7 @ 130 lb`.
@@ -315,3 +315,10 @@ I argued against my own plan. Each item lists the challenge, my verdict, and any
 - **History**: month stat tiles and the per-day "sets · volume" text removed. **Day view**: stat tiles removed.
 - **Exercise screen**: split into **History** (default) and **Graphs** tabs; the "N sessions · since" line is gone (an "Archived" note shows only when archived).
 - **Log screen**: reps/weight are edited in place (tap the number: it empties with the old value as a grey hint; every valid keystroke updates the value; the number popup is gone).
+
+## 11. In-app updates (2026-11-29)
+- **Settings → App → "Check for updates"** asks GitHub's `releases/latest` API for the public repo, compares the tag with the installed `versionName`, and, when newer, offers "Update to X.Y". A tap downloads the APK into the cache and installs it through `PackageInstaller`; Android shows its own confirmation and the data stays, because every release is signed with the same key.
+- **Network only on demand:** the app gets `INTERNET` and `REQUEST_INSTALL_PACKAGES` but never goes online by itself, and there's no automatic or background check. This relaxes the original "no internet" rule for this one button.
+- **First update** sends you to Android's "Allow from this source" setting once; after that, Lift Log is the installer of record, and on Android 12+ later updates may not even need a confirmation (`USER_ACTION_NOT_REQUIRED`).
+- Local builds (`versionName` = `dev`) show the row disabled.
+- Code: `update/Updater.kt` (state machine, download, install, `InstallReceiver`).
