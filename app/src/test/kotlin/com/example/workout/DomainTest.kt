@@ -21,6 +21,9 @@ import com.example.workout.domain.volumeLb
 import com.example.workout.domain.weightRows
 import com.example.workout.domain.label
 import com.example.workout.ui.components.niceTicks
+import com.example.workout.ui.history.HistoryRow
+import com.example.workout.ui.history.historyRows
+import java.time.YearMonth
 import java.time.LocalDate
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
@@ -127,5 +130,20 @@ class DomainTest {
     assertEquals(listOf("Deadlift"), a.exercises.map { it.name })
     assertEquals(listOf(155.0, 175.0), a.sets.sortedBy { it.loggedAt }.map { it.weightLb })
     assertEquals(a, b) // deterministic ids → re-import dedupes
+  }
+
+  @Test fun historyRows_spansMonths_withHeadings() {
+    fun day(y: Int, m: Int, dd: Int) = LocalDate.of(y, m, dd) to emptyList<com.example.workout.data.Session>()
+    val rows = historyRows(listOf(day(2026, 12, 2), day(2026, 11, 28), day(2026, 11, 3), day(2025, 12, 30)))
+    assertEquals(
+      listOf(
+        HistoryRow.Month(YearMonth.of(2026, 12)), HistoryRow.Day(LocalDate.of(2026, 12, 2), emptyList()),
+        HistoryRow.Month(YearMonth.of(2026, 11)), HistoryRow.Day(LocalDate.of(2026, 11, 28), emptyList()),
+        HistoryRow.Day(LocalDate.of(2026, 11, 3), emptyList()),
+        HistoryRow.Month(YearMonth.of(2025, 12)), HistoryRow.Day(LocalDate.of(2025, 12, 30), emptyList()),
+      ),
+      rows,
+    )
+    assertTrue(historyRows(emptyList()).isEmpty())
   }
 }

@@ -70,7 +70,7 @@ fun HistoryScreen(
   contentPadding: PaddingValues = PaddingValues(),
 ) {
   var month by rememberSaveable { mutableStateOf(YearMonth.from(today)) }
-  val days = remember(data, month) { data.sessionsByDate.filter { YearMonth.from(it.first) == month } }
+  val rows = remember(data) { historyRows(data.sessionsByDate) }
 
   LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
     item { ScreenTitle("History") }
@@ -94,15 +94,42 @@ fun HistoryScreen(
         ) { m -> MonthGrid(m, today, data.workoutDates, onOpenDay) }
       }
     }
-    if (days.isEmpty()) {
-      item { EmptyState("Rest month", "No workouts logged in ${month.format(DateTimeFormatter.ofPattern("MMMM", Locale.US))}.") }
+    if (rows.isEmpty()) {
+      item { EmptyState("No workouts yet", "Your logged workouts will appear here.") }
     } else {
-      item { SectionLabel("Workouts", Modifier.padding(start = 20.dp, top = 8.dp, bottom = 10.dp)) }
-      items(days, key = { it.first.toString() }) { (d, sessions) ->
-        DayCard(d, sessions, data, unit, Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) { onOpenDay(d) }
+      items(
+        rows,
+        key = { r -> when (r) { is HistoryRow.Month -> "m-${r.month}"; is HistoryRow.Day -> "d-${r.date}" } },
+        contentType = { r -> r::class },
+      ) { r ->
+        when (r) {
+          is HistoryRow.Month -> SectionLabel(
+            r.month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US)),
+            Modifier.padding(start = 20.dp, top = 14.dp, bottom = 6.dp),
+          )
+          is HistoryRow.Day -> DayCard(r.date, r.sessions, data, unit, Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) { onOpenDay(r.date) }
+        }
       }
     }
   }
+}
+
+/** One row of the History list: a month heading or a day's workout. */
+sealed interface HistoryRow {
+  data class Month(val month: YearMonth) : HistoryRow
+  data class Day(val date: LocalDate, val sessions: List<Session>) : HistoryRow
+}
+
+/** Flattens days (newest first) into a list with a [HistoryRow.Month] heading before each month's days. */
+fun historyRows(days: List<Pair<LocalDate, List<Session>>>): List<HistoryRow> {
+  val out = ArrayList<HistoryRow>(days.size + days.size / 8 + 1)
+  var current: YearMonth? = null
+  for ((d, sessions) in days) {
+    val m = YearMonth.from(d)
+    if (m != current) { out += HistoryRow.Month(m); current = m }
+    out += HistoryRow.Day(d, sessions)
+  }
+  return out
 }
 
 @Composable
