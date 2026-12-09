@@ -26,7 +26,7 @@ plate calculator · wearables · tablet layouts · localization.
 | # | Feature | Notes |
 |---|---------|-------|
 | F1 | **Log sets** for an exercise on a date | reps + weight per set, added one at a time, saved immediately |
-| F2 | **Set summary** | consecutive identical sets collapse: `5×8 @ 115`; mixed: see §4.3 |
+| F2 | **Set summary** | one row per weight with each set's reps: `115 lb 8 8 8`; see §4.3 |
 | F3 | **Exercise library** | add, rename, recolor/category, archive. Seeded with a starter list |
 | F4 | **History by date** | calendar month view + day list; tap a day to see every exercise done |
 | F5 | **History per exercise** | sessions newest first, each with its summary and sets |
@@ -145,13 +145,13 @@ SetEntry(
 - **PR** = a session whose metric exceeds every earlier session
 
 ### 4.3 Summary formatting (F2)
-Group **consecutive** sets with identical (reps, weight):
-- all identical → `5×8 @ 115`
-- reps vary → `2×7 @ 135, 3×6 @ 135`
-- weights vary → `3×8 @ 135, 2×10 @ 105`
-- weight 0 (e.g. pull-ups) → `3×10 @ BW` (display only; it's still a normal weighted set with weight 0)
+One row per weight (in the order first used), followed by each set's reps in order:
+- `115 lb  8 8 8 8 8`
+- weights vary → a new row per weight: `135 lb  8 7 6` / `105 lb  11 10`
+- weight 0 (e.g. pull-ups) → `BW  10 10 10` (display only; it's still a normal weighted set with weight 0)
+- one-line form (tight spots) joins rows with ` · `: `135 lb 8 7 6 · 105 lb 11 10`
 
-Decided (D5): always sets×reps groups, never the comma form.
+Decided (D5, revised 2026-12-08): list each set's reps; replaced the earlier `N×R @ W` groups.
 
 ### 4.4 Storage
 **Room (SQLite)** with KSP: two tables, an index on `(exerciseId, date)` and on `date`.

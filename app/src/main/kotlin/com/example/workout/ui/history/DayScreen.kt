@@ -71,11 +71,11 @@ fun DayScreen(
       }
       items(sessions, key = { it.exerciseId }) { s ->
         val ex = data.exerciseById[s.exerciseId] ?: return@items
-        AppCard(Modifier.fillMaxWidth().padding(bottom = 10.dp), onClick = { onOpenSession(ex.id) }) {
+        AppCard(Modifier.fillMaxWidth().padding(bottom = 8.dp), onClick = { onOpenSession(ex.id) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
           Text(ex.name, style = MaterialTheme.typography.titleMedium, color = Palette.TextPrimary)
-          SessionSets(s.sets, unit, Modifier.padding(top = 6.dp, bottom = 6.dp), size = 22.sp)
+          SessionSets(s.sets, unit, Modifier.padding(top = 4.dp, bottom = 4.dp), size = 20.sp)
           s.sets.forEachIndexed { i, set ->
-            SetRow(i + 1, set, unit, onClick = { onOpenSession(ex.id) }, modifier = Modifier.padding(top = 6.dp), showTime = false, background = Palette.SurfaceHigh)
+            SetRow(i + 1, set, unit, onClick = { onOpenSession(ex.id) }, modifier = Modifier.padding(top = 5.dp), showTime = false, background = Palette.SurfaceHigh)
           }
           Spacer(Modifier.height(2.dp))
         }

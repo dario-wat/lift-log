@@ -46,43 +46,21 @@ fun formatCompact(v: Double): String =
   }
 
 // ---------------------------------------------------------------------------------------------
-// Set summaries (design doc §4.3 / D5): consecutive identical sets are grouped as N×R @ W.
+// Set summaries: one row per weight, listing each set's reps — "20 lb  12 12 13".
 // ---------------------------------------------------------------------------------------------
 
-data class SetGroup(val count: Int, val reps: Int, val weightLb: Double)
+/** All sets done at one weight, reps in the order performed. */
+data class WeightRow(val weightLb: Double, val reps: List<Int>)
 
-fun groupSets(sets: List<SetEntry>): List<SetGroup> {
-  val out = mutableListOf<SetGroup>()
-  for (s in sets) {
-    val last = out.lastOrNull()
-    if (last != null && last.reps == s.reps && last.weightLb == s.weightLb) {
-      out[out.lastIndex] = last.copy(count = last.count + 1)
-    } else {
-      out += SetGroup(1, s.reps, s.weightLb)
-    }
-  }
-  return out
-}
-
-/** All sets done at one weight: "125 lb  3×8 · 2×7". */
-data class WeightRow(val weightLb: Double, val groups: List<SetGroup>)
-
-/** One row per distinct weight (in the order first used); reps grouped consecutively within it. */
+/** One row per distinct weight (in the order first used). */
 fun weightRows(sets: List<SetEntry>): List<WeightRow> =
-  sets.groupBy { it.weightLb }.map { (w, s) -> WeightRow(w, groupSets(s)) }
+  sets.groupBy { it.weightLb }.map { (w, s) -> WeightRow(w, s.map { it.reps }) }
 
-fun SetGroup.label(): String = "$count×$reps"
-
-/**
- * One-line form for tight spots: "3×8, 2×7 @ 125 · 1×7 @ 130 lb".
- * Grouped by weight so two weights never blur together; the unit is printed once, at the end.
- */
-fun summarize(sets: List<SetEntry>, unit: WeightUnit): String {
-  if (sets.isEmpty()) return ""
-  val rows = weightRows(sets)
-  val text = rows.joinToString(" · ") { r -> r.groups.joinToString(", ") { it.label() } + " @ " + formatWeight(r.weightLb, unit) }
-  return if (rows.all { it.weightLb == 0.0 }) text else "$text ${unit.label}"
-}
+/** One-line form for tight spots: "125 lb 8 8 7 · 130 lb 7". */
+fun summarize(sets: List<SetEntry>, unit: WeightUnit): String =
+  weightRows(sets).joinToString(" · ") { r ->
+    formatWeight(r.weightLb, unit) + (if (r.weightLb > 0) " ${unit.label}" else "") + " " + r.reps.joinToString(" ")
+  }
 
 // ---------------------------------------------------------------------------------------------
 // Metrics (design doc §4.2)

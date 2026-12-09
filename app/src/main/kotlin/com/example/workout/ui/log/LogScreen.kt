@@ -28,7 +28,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -138,26 +137,16 @@ fun LogScreen(
       // ---- Last time -------------------------------------------------------------------
       if (previous != null) {
         item {
-          AppCard(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              Column(Modifier.weight(1f)) {
-                SectionLabel("Last time · ${formatDay(previous.date, today)}")
-                Spacer(Modifier.height(4.dp))
-                SessionSets(previous.sets, unit, Modifier.padding(top = 2.dp), size = 22.sp)
-              }
-              TextButton(onClick = {
-                val s = previous.sets.first()
-                reps = s.reps
-                weight = toDisplay(s.weightLb, unit)
-              }) { Text("USE", color = Palette.Accent, style = MaterialTheme.typography.labelLarge) }
-            }
+          AppCard(Modifier.fillMaxWidth().padding(top = 8.dp), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
+            SectionLabel("Last time · ${formatDay(previous.date, today)}")
+            SessionSets(previous.sets, unit, Modifier.padding(top = 4.dp), size = 18.sp)
           }
         }
       }
 
       // ---- Steppers --------------------------------------------------------------------
       item {
-        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           Stepper(
             "Reps",
             reps.toString(),
@@ -187,21 +176,22 @@ fun LogScreen(
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
             onAddSet(date, reps, fromDisplay(weight, unit))
           },
-          modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+          modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
           icon = MaterialIcons.Filled.Add,
+          compact = true,
         )
       }
 
       // ---- Sets for this date ----------------------------------------------------------
       item {
-        Column(Modifier.padding(top = 24.dp, bottom = 8.dp, start = 4.dp)) {
+        Column(Modifier.padding(top = 18.dp, bottom = 6.dp, start = 4.dp)) {
           SectionLabel(if (date == today) "Today" else formatDay(date, today))
-          if (current.isNotEmpty()) SessionSets(current, unit, Modifier.padding(top = 4.dp), size = 24.sp)
+          if (current.isNotEmpty()) SessionSets(current, unit, Modifier.padding(top = 4.dp), size = 20.sp)
           else Text("No sets yet", style = MaterialTheme.typography.bodyMedium, color = Palette.TextTertiary, modifier = Modifier.padding(top = 4.dp))
         }
       }
       itemsIndexed(current, key = { _, s -> s.id }) { i, s ->
-        SetRow(i + 1, s, unit, onClick = { editing = s.id }, modifier = Modifier.animateItem().padding(vertical = 4.dp))
+        SetRow(i + 1, s, unit, onClick = { editing = s.id }, modifier = Modifier.animateItem().padding(vertical = 3.dp))
       }
     }
   }
@@ -224,18 +214,18 @@ private val timeFmt = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
 @Composable
 fun SetRow(index: Int, s: SetEntry, unit: WeightUnit, onClick: () -> Unit, modifier: Modifier = Modifier, showTime: Boolean = true, background: androidx.compose.ui.graphics.Color = Palette.Surface) {
   Row(
-    modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(background).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+    modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(background).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Box(Modifier.size(30.dp).clip(CircleShape).background(Palette.SurfaceHigher), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(26.dp).clip(CircleShape).background(Palette.SurfaceHigher), contentAlignment = Alignment.Center) {
       Text(index.toString(), style = MaterialTheme.typography.labelLarge, color = Palette.TextSecondary)
     }
-    Spacer(Modifier.width(16.dp))
-    Text(s.reps.toString(), fontFamily = Barlow, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = Palette.TextPrimary)
-    Text(" reps", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(top = 6.dp))
-    Text("  ×  ", fontFamily = Barlow, fontSize = 22.sp, color = Palette.TextTertiary)
-    Text(formatWeight(s.weightLb, unit), fontFamily = Barlow, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = Palette.TextPrimary)
-    if (s.weightLb > 0) Text(" ${unit.label}", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(top = 6.dp))
+    Spacer(Modifier.width(14.dp))
+    Text(s.reps.toString(), fontFamily = Barlow, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = Palette.TextPrimary)
+    Text(" reps", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(top = 4.dp))
+    Text("  ×  ", fontFamily = Barlow, fontSize = 18.sp, color = Palette.TextTertiary)
+    Text(formatWeight(s.weightLb, unit), fontFamily = Barlow, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = Palette.TextPrimary)
+    if (s.weightLb > 0) Text(" ${unit.label}", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(top = 4.dp))
     Spacer(Modifier.weight(1f))
     if (showTime) {
       Text(Instant.ofEpochMilli(s.loggedAt).atZone(ZoneId.systemDefault()).format(timeFmt), style = MaterialTheme.typography.bodySmall, color = Palette.TextTertiary)

@@ -171,10 +171,10 @@ fun StatTile(label: String, value: String, modifier: Modifier = Modifier, unit: 
 }
 
 /**
- * A session's sets as one row per weight, weights in an aligned column:
+ * A session's sets as one row per weight, weights in an aligned column, then each set's reps:
  *
- *   125 lb   3×8 · 2×7
- *   130 lb   1×7
+ *   125 lb   8  8  8  7  7
+ *   130 lb   7
  */
 @Composable
 fun SessionSets(sets: List<SetEntry>, unit: WeightUnit, modifier: Modifier = Modifier, size: TextUnit = 20.sp, weightColor: Color = Palette.AccentSoft) {
@@ -194,12 +194,7 @@ fun SessionSets(sets: List<SetEntry>, unit: WeightUnit, modifier: Modifier = Mod
         )
         Text(
           buildAnnotatedString {
-            r.groups.forEachIndexed { i, g ->
-              if (i > 0) withStyle(SpanStyle(color = Palette.TextTertiary)) { append("  ·  ") }
-              withStyle(SpanStyle(color = Palette.TextPrimary, fontWeight = FontWeight.Bold)) { append(g.count.toString()) }
-              withStyle(SpanStyle(color = Palette.TextSecondary, fontWeight = FontWeight.Medium)) { append("×") }
-              withStyle(SpanStyle(color = Palette.TextPrimary, fontWeight = FontWeight.Bold)) { append(g.reps.toString()) }
-            }
+            withStyle(SpanStyle(color = Palette.TextPrimary, fontWeight = FontWeight.Bold)) { append(r.reps.joinToString("   ")) }
           },
           fontFamily = Barlow, fontSize = size, lineHeight = size * 1.15f,
         )
@@ -258,13 +253,13 @@ fun Stepper(
     }
   }
   val allowed = if (decimal) Regex("""\d{0,4}([.,]\d{0,2})?""") else Regex("""\d{0,3}""")
-  val style = MaterialTheme.typography.displayLarge.copy(textAlign = TextAlign.Center)
+  val style = MaterialTheme.typography.displayLarge.copy(fontSize = 48.sp, lineHeight = 48.sp, textAlign = TextAlign.Center)
   // Fixed height so focusing/emptying the field never shifts the layout (scales with font size).
-  val fieldHeight = with(LocalDensity.current) { style.lineHeight.toDp() } + 16.dp
+  val fieldHeight = with(LocalDensity.current) { style.lineHeight.toDp() } + 12.dp
 
-  AppCard(modifier, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)) {
+  AppCard(modifier, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)) {
     SectionLabel(label, Modifier.align(Alignment.CenterHorizontally))
-    Spacer(Modifier.height(4.dp))
+    Spacer(Modifier.height(2.dp))
     BasicTextField(
       value = field,
       onValueChange = {
@@ -300,8 +295,8 @@ fun Stepper(
         }
       },
     )
-    Spacer(Modifier.height(8.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Spacer(Modifier.height(6.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       fun tap(action: () -> Unit): () -> Unit = {
         focusManager.clearFocus()
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -317,13 +312,13 @@ fun Stepper(
 private fun StepButton(symbol: String, modifier: Modifier, onClick: () -> Unit, onLong: (() -> Unit)?) {
   Box(
     modifier
-      .height(48.dp)
-      .clip(RoundedCornerShape(14.dp))
+      .height(42.dp)
+      .clip(RoundedCornerShape(12.dp))
       .background(Palette.SurfaceHigher)
       .combinedClickable(onClick = onClick, onLongClick = onLong),
     contentAlignment = Alignment.Center,
   ) {
-    Text(symbol, fontFamily = Barlow, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = Palette.TextPrimary)
+    Text(symbol, fontFamily = Barlow, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = Palette.TextPrimary)
   }
 }
 
@@ -353,21 +348,21 @@ fun ScreenTitle(title: String, modifier: Modifier = Modifier, actions: @Composab
 }
 
 @Composable
-fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null) {
+fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null, compact: Boolean = false) {
   Surface(
     onClick = onClick,
     enabled = enabled,
-    modifier = modifier.height(60.dp),
-    shape = RoundedCornerShape(18.dp),
+    modifier = modifier.height(if (compact) 48.dp else 60.dp),
+    shape = RoundedCornerShape(if (compact) 14.dp else 18.dp),
     color = if (enabled) Palette.Accent else Palette.SurfaceHigher,
     contentColor = if (enabled) Palette.OnAccent else Palette.TextTertiary,
   ) {
     Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
       if (icon != null) {
-        Icon(icon, null, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(8.dp))
+        Icon(icon, null, modifier = Modifier.size(if (compact) 20.dp else 22.dp))
+        Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
       }
-      Text(text.uppercase(), fontFamily = Barlow, fontWeight = FontWeight.Bold, fontSize = 22.sp, letterSpacing = 1.sp)
+      Text(text.uppercase(), fontFamily = Barlow, fontWeight = FontWeight.Bold, fontSize = if (compact) 19.sp else 22.sp, letterSpacing = 1.sp)
     }
   }
 }

@@ -105,15 +105,15 @@ fun HomeScreen(
       val sessions = data.sessionsOn(date)
       Column(Modifier.padding(16.dp)) {
         SectionLabel("${relativeDay(date, today)} · ${formatDay(date, today)}", Modifier.padding(start = 4.dp, top = 8.dp, bottom = 10.dp))
-        AppCard(Modifier.fillMaxWidth(), onClick = { onOpenDay(date) }) {
+        AppCard(Modifier.fillMaxWidth(), onClick = { onOpenDay(date) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
           if (sessions.isEmpty()) {
             Text("Nothing logged", style = MaterialTheme.typography.bodyMedium, color = Palette.TextTertiary)
           }
           sessions.forEachIndexed { i, s ->
             val ex = data.exerciseById[s.exerciseId] ?: return@forEachIndexed
-            if (i > 0) Spacer(Modifier.height(16.dp))
+            if (i > 0) Spacer(Modifier.height(12.dp))
             Text(ex.name, style = MaterialTheme.typography.titleSmall, color = Palette.TextSecondary)
-            SessionSets(s.sets, unit, Modifier.padding(top = 2.dp))
+            SessionSets(s.sets, unit, Modifier.padding(top = 1.dp))
           }
         }
       }

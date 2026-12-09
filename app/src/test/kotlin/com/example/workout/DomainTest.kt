@@ -19,7 +19,6 @@ import com.example.workout.domain.summarize
 import com.example.workout.domain.toDisplay
 import com.example.workout.domain.volumeLb
 import com.example.workout.domain.weightRows
-import com.example.workout.domain.label
 import com.example.workout.ui.components.niceTicks
 import com.example.workout.ui.history.HistoryRow
 import com.example.workout.ui.history.historyRows
@@ -37,32 +36,32 @@ class DomainTest {
   private fun set(reps: Int, w: Double, ex: String = "bench") = SetEntry("s${n}", ex, d, n++, reps, w)
 
   @Test fun summary_allIdentical() {
-    assertEquals("5×8 @ 115 lb", summarize(List(5) { set(8, 115.0) }, WeightUnit.LB))
+    assertEquals("115 lb 8 8 8 8 8", summarize(List(5) { set(8, 115.0) }, WeightUnit.LB))
   }
 
-  @Test fun summary_varyingReps_groupsConsecutive() {
+  @Test fun summary_varyingReps_listsEachSet() {
     val sets = listOf(set(7, 135.0), set(7, 135.0), set(6, 135.0), set(6, 135.0), set(6, 135.0))
-    assertEquals("2×7, 3×6 @ 135 lb", summarize(sets, WeightUnit.LB))
+    assertEquals("135 lb 7 7 6 6 6", summarize(sets, WeightUnit.LB))
   }
 
   @Test fun summary_varyingWeight() {
     val sets = listOf(set(8, 135.0), set(7, 135.0), set(6, 135.0), set(11, 105.0), set(10, 105.0))
-    assertEquals("1×8, 1×7, 1×6 @ 135 · 1×11, 1×10 @ 105 lb", summarize(sets, WeightUnit.LB))
+    assertEquals("135 lb 8 7 6 · 105 lb 11 10", summarize(sets, WeightUnit.LB))
   }
 
   @Test fun weightRows_oneRowPerWeight_inFirstUseOrder() {
     val rows = weightRows(listOf(set(8, 125.0), set(8, 125.0), set(7, 130.0), set(7, 125.0)))
     assertEquals(listOf(125.0, 130.0), rows.map { it.weightLb })
-    assertEquals(listOf("2×8", "1×7"), rows[0].groups.map { it.label() })
-    assertEquals(listOf("1×7"), rows[1].groups.map { it.label() })
+    assertEquals(listOf(8, 8, 7), rows[0].reps)
+    assertEquals(listOf(7), rows[1].reps)
   }
 
   @Test fun summary_bodyweight() {
-    assertEquals("3×10 @ BW", summarize(List(3) { set(10, 0.0) }, WeightUnit.LB))
+    assertEquals("BW 10 10 10", summarize(List(3) { set(10, 0.0) }, WeightUnit.LB))
   }
 
   @Test fun summary_kg() {
-    assertEquals("3×10 @ 61.2 kg", summarize(List(3) { set(10, 135.0) }, WeightUnit.KG))
+    assertEquals("61.2 kg 10 10 10", summarize(List(3) { set(10, 135.0) }, WeightUnit.KG))
   }
 
   @Test fun units_roundTripKg() {

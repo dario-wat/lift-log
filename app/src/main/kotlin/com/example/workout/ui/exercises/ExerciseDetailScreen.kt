@@ -140,20 +140,12 @@ fun ExerciseDetailScreen(
       when (tab) {
         // ---- History ----------------------------------------------------------------------
         DetailTab.HISTORY -> items(sessions, key = { it.date.toString() }) { s ->
-          AppCard(Modifier.fillMaxWidth().padding(bottom = 8.dp), onClick = { onOpenSession(s.date) }) {
+          AppCard(Modifier.fillMaxWidth().padding(bottom = 6.dp), onClick = { onOpenSession(s.date) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
               Text(formatDay(s.date, today), style = MaterialTheme.typography.titleSmall, color = Palette.TextPrimary, modifier = Modifier.weight(1f))
               Text(relativeDay(s.date, today), style = MaterialTheme.typography.bodySmall, color = Palette.TextTertiary)
             }
-            SessionSets(s.sets, unit, Modifier.padding(top = 6.dp), size = 22.sp)
-            val e = e1rmLb(s.sets)
-            Text(
-              "${s.sets.size} sets · ${s.sets.sumOf { it.reps }} reps · ${formatCompact(toDisplay(volumeLb(s.sets), unit))} ${unit.label}" +
-                (e?.let { " · 1RM ≈ ${Math.round(toDisplay(it, unit))}" } ?: ""),
-              style = MaterialTheme.typography.bodySmall,
-              color = Palette.TextSecondary,
-              modifier = Modifier.padding(top = 6.dp),
-            )
+            SessionSets(s.sets, unit, Modifier.padding(top = 4.dp), size = 18.sp)
           }
         }
 

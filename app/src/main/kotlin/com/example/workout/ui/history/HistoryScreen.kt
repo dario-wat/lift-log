@@ -181,13 +181,13 @@ private fun MonthGrid(month: YearMonth, today: LocalDate, trained: Set<LocalDate
 
 @Composable
 fun DayCard(date: LocalDate, sessions: List<Session>, data: AppData, unit: WeightUnit, modifier: Modifier = Modifier, onClick: () -> Unit) {
-  AppCard(modifier.fillMaxWidth(), onClick = onClick) {
+  AppCard(modifier.fillMaxWidth(), onClick = onClick, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
     Text(formatDayLong(date), style = MaterialTheme.typography.titleMedium, color = Palette.TextPrimary)
-    Spacer(Modifier.height(4.dp))
+    Spacer(Modifier.height(2.dp))
     sessions.forEach { s ->
       val ex = data.exerciseById[s.exerciseId] ?: return@forEach
-      Text(ex.name, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-      SessionSets(s.sets, unit, Modifier.padding(top = 2.dp), size = 18.sp)
+      Text(ex.name, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+      SessionSets(s.sets, unit, Modifier.padding(top = 1.dp), size = 18.sp)
     }
   }
 }
